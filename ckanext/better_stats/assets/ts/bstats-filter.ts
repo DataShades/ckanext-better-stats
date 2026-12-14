@@ -13,6 +13,9 @@ class BetterStatsFilter {
 
     constructor(container: HTMLElement) {
         this.container = container;
+        // The server pre-selects the pill from ``?group=``; start from it.
+        const activePill = document.querySelector<HTMLElement>(".bstats-group-pill.active");
+        this.activeGroup = activePill?.dataset.group || "all";
         this._bindEvents();
     }
 
@@ -21,7 +24,16 @@ class BetterStatsFilter {
 
         document.getElementById("bstats-group-filter")?.addEventListener("click", (e) => {
             const pill = (e.target as Element).closest(".bstats-group-pill") as HTMLElement | null;
-            if (pill) this._filterByGroup(pill.dataset.group!);
+            if (!pill || pill.dataset.group === this.activeGroup) return;
+            this._filterByGroup(pill.dataset.group!);
+            this._syncUrl();
+        });
+
+        // Back/forward between group selections.
+        window.addEventListener("popstate", () => {
+            const group = new URLSearchParams(window.location.search).get("group") || "all";
+            const exists = document.querySelector(`.bstats-group-pill[data-group="${CSS.escape(group)}"]`);
+            this._filterByGroup(exists ? group : "all");
         });
 
         this.container.addEventListener("click", (e) => {
@@ -38,6 +50,17 @@ class BetterStatsFilter {
         const searchInput = document.getElementById("bstats-metric-search") as HTMLInputElement | null;
         if (searchInput) searchInput.value = "";
         this._updateVisibility();
+    }
+
+    /** Reflect the active group in ``?group=`` so the view can be shared. */
+    _syncUrl() {
+        const url = new URL(window.location.href);
+        if (this.activeGroup === "all") {
+            url.searchParams.delete("group");
+        } else {
+            url.searchParams.set("group", this.activeGroup);
+        }
+        window.history.pushState(null, "", url.toString());
     }
 
     _toggleSection(groupName: string) {

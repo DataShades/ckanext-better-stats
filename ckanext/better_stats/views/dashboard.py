@@ -65,12 +65,18 @@ class BetterStatsDashboardView(MethodView):
         ]
         groups = [(const.FAVORITES_GROUP, fav_metrics)] + groups
 
+        # Pre-select the group from ``?group=<name>`` so filtered views are shareable.
+        active_group = tk.request.args.get("group", "all")
+        if active_group not in {g.name for g, _ in groups}:
+            active_group = "all"
+
         return tk.render(
             "better_stats/dashboard.html",
             extra_vars={
                 "accessible_metrics": accessible_metrics,
                 "groups": groups,
                 "user_favorites": user_favorites,
+                "active_group": active_group,
             },
         )
 

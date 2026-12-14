@@ -133,6 +133,19 @@ class TestDashboardEndpoints:
         response = app.get("/better_stats/dashboard")
         assert response.status_code == 200
 
+    def test_dashboard_preselects_group_from_url(self, app: Any, public_metric_only: Any) -> None:
+        body = app.get("/better_stats/dashboard", query_string={"group": "general"}).body
+
+        assert 'active" data-group="general"' in body
+        assert 'active" data-group="all"' not in body
+        assert 'id="bstats-section-favorites" style="display: none"' in body
+
+    def test_dashboard_unknown_group_falls_back_to_all(self, app: Any, public_metric_only: Any) -> None:
+        body = app.get("/better_stats/dashboard", query_string={"group": "nope"}).body
+
+        assert 'active" data-group="all"' in body
+        assert 'id="bstats-section-favorites" style="display: none"' not in body
+
     def test_get_metric_data_unknown(self, app: Any) -> None:
         response = app.get("/better_stats/metric/missing")
         assert response.status_code == 404

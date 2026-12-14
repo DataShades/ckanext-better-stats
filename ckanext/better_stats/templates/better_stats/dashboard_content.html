@@ -3,7 +3,9 @@ metrics - flat list of accessible MetricBase instances (kept for compat).
 groups  - list of (MetricGroup, [MetricBase]) tuples, in display order.
          The first entry is always the favorites group.
 user_favorites - set of favorited metric names (empty set for anonymous users).
+active_group - name of the pre-selected group, or "all".
 #}
+{% set active_group = active_group or 'all' %}
 
 <div class="module">
     <div class="p-3">
@@ -34,13 +36,13 @@ user_favorites - set of favorited metric names (empty set for anonymous users).
 
         {# ── Group filter pills ── #}
         <div class="bstats-group-filter" id="bstats-group-filter">
-            <button class="bstats-group-pill active" data-group="all">
+            <button class="bstats-group-pill {% if active_group == 'all' %}active{% endif %}" data-group="all">
                 <i class="fa fa-list"></i>
                 {{ _("All") }}
             </button>
 
             {% for group, _ in groups %}
-                <button class="bstats-group-pill" data-group="{{ group.name }}">
+                <button class="bstats-group-pill {% if active_group == group.name %}active{% endif %}" data-group="{{ group.name }}">
                     {% if group.icon %}<i class="{{ group.icon }}"></i>{% endif %}
                     {{ group.label }}
                 </button>
@@ -49,7 +51,7 @@ user_favorites - set of favorited metric names (empty set for anonymous users).
 
         {# ── Group sections ── #}
         {% for group, group_metrics in groups %}
-            <div class="bstats-group-section {% if not loop.last %}mb-2{% endif %}" data-group="{{ group.name }}" id="bstats-section-{{ group.name }}">
+            <div class="bstats-group-section {% if not loop.last %}mb-2{% endif %}" data-group="{{ group.name }}" id="bstats-section-{{ group.name }}"{% if active_group not in ('all', group.name) %} style="display: none"{% endif %}>
 
                 <div class="bstats-group-header">
                     <button class="bstats-group-toggle" type="button"
