@@ -28,9 +28,68 @@ You can copy the embed code from the modal and paste it into your own page.
 
 ### Visualization Types
 
-Metrics are rendered in a variety of formats, including `CHART`, `TABLE`, `CARD`, and `PROGRESS`. Each visualization type is declared by the metric class along with a default visualization. The framework automatically renders the appropriate visualization for each metric.
+Metrics are rendered in a variety of formats, including `CHART`, `TABLE`, `CARD`, `PROGRESS`, and `STAT`. Each visualization type is declared by the metric class along with a default visualization. The framework automatically renders the appropriate visualization for each metric.
 
 Extensions can also register brand-new visualization types (maps, word clouds, and so on) — see [Register Visualizations](./../signals/register_visualizations.md).
+
+### Card Controls
+
+The card controls above are all optional. A metric lists the ones it supports in its `features` class attribute (all of them by default); leave one out to hide it. Controls backed by an endpoint are refused by the server too: export returns `403`, the embed page `404` (it stays available while either `EMBED` or `SHARE` is on), and favoriting `400`.
+
+| `MetricFeature` | Control |
+|---|---|
+| `FAVORITE` | Favorite star |
+| `REFRESH` | Per-card refresh button |
+| `SHARE` | Copy-link button |
+| `EXPORT` | Export items in the actions dropdown |
+| `EMBED` | Embed item in the actions dropdown |
+| `VIZ_SWITCHER` | Visualization pills |
+| `ACCESS_BADGE` | Access-level badge in the footer |
+| `CACHE_AGE` | "Updated …" text in the footer |
+| `EXPAND` | Expand button in the footer |
+
+```python
+class MyMetric(MetricBase):
+    features = ALL_FEATURES - {const.MetricFeature.EMBED, const.MetricFeature.SHARE}
+```
+
+### Stat Tiles
+
+`StatMetric` is a plain tile: the metric's icon and title, a big value and an optional caption, with no controls at all. Implement `get_data()` and `get_stat_data()`:
+
+```python
+from ckanext.better_stats.metrics.base import StatMetric
+
+class DatasetsFollowedMetric(StatMetric):
+    icon = "fa-solid fa-bookmark"
+
+    def __init__(self) -> None:
+        super().__init__(name="datasets_followed", title=tk._("Datasets followed"))
+
+    def get_data(self) -> int:
+        return 12
+
+    def get_stat_data(self) -> dict:
+        return {
+            "value": self.get_data(),
+            "caption": tk._("across 4 courses"),
+            # optional, rendered next to the value, e.g. a rating
+            # "secondary": {"value": 4.4, "suffix": "/ 5", "icon": "fa-solid fa-star"},
+        }
+```
+
+To bring a control back, widen `features`, e.g. `features = frozenset({const.MetricFeature.REFRESH})`.
+
+### Layout and Variant
+
+Two class attributes control how a card is placed and styled, and the templates render them as they are:
+
+- `layout` (`const.MetricLayout`) picks the container the card goes into, `stats-<layout>`. Each group renders its layouts in enum order:
+    - `STRIP`: a compact row above the grid, as many tiles per row as fit at 220px or wider, stretched to fill the row, each as tall as its content. `col_span` and `row_span` do not apply, so the settings page shows "Auto" instead.
+    - `GRID` (default): the regular 6-column grid with fixed-height rows.
+- `variant` (`str`, default empty) is a style modifier rendered as the `metric-card--<variant>` class.
+
+`StatMetric` uses `layout = MetricLayout.STRIP` and `variant = "plain"`. A new kind of card needs a new layout value and/or a variant with its CSS, and no template changes.
 
 ### Caching
 

@@ -58,7 +58,11 @@ class BetterStatsDashboardView(MethodView):
             UserFavorite.metric_names_for_user(tk.current_user.id) if not tk.current_user.is_anonymous else set()
         )
 
-        fav_metrics = [m for m in accessible_metrics if m.name in user_favorites]
+        # A metric favorited before its favorite feature was switched off has no
+        # star left to un-favorite it with, so keep it out of the group.
+        fav_metrics = [
+            m for m in accessible_metrics if m.name in user_favorites and m.has_feature(const.MetricFeature.FAVORITE)
+        ]
         groups = [(const.FAVORITES_GROUP, fav_metrics)] + groups
 
         return tk.render(
@@ -165,7 +169,7 @@ def embed_metric(metric_name: str) -> Response:
     """Return a self-contained HTML page for embedding in an iframe."""
     metric = MetricRegistry.get_metric(metric_name)
 
-    if not metric:
+    if not metric or not metric.can_embed():
         tk.abort(404)
 
     # TODO: We have an extra check in the JS already.
@@ -326,6 +330,9 @@ def toggle_favorite(metric_name: str) -> Response:
 
     if not _can_read_metric(metric):
         return make_response(jsonify({"error": tk._("Access denied")}), 403)
+
+    if not metric.has_feature(const.MetricFeature.FAVORITE):
+        return make_response(jsonify({"error": tk._("This metric cannot be favorited")}), 400)
 
     UserFavorite.add(user_id, metric_name)
 

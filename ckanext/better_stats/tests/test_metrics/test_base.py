@@ -8,7 +8,7 @@ import pytest
 from ckan.tests.helpers import call_action
 
 from ckanext.better_stats import const
-from ckanext.better_stats.metrics.base import MetricBase, MetricRegistry
+from ckanext.better_stats.metrics.base import MetricBase, MetricRegistry, StatMetric
 from ckanext.better_stats.model import MetricConfig
 
 
@@ -125,6 +125,65 @@ class TestMetricBase:
     def test_can_export_default_true(self, metric_factory: Any) -> None:
         metric = metric_factory()
         assert metric.can_export() is True
+
+    def test_all_features_on_by_default(self, metric_factory: Any) -> None:
+        metric = metric_factory()
+        for feature in const.MetricFeature:
+            assert metric.has_feature(feature)
+            assert metric.has_feature(feature.value)
+
+    def test_layout_and_variant_defaults(self, metric_factory: Any) -> None:
+        metric = metric_factory()
+        assert metric.layout is const.MetricLayout.GRID
+        assert metric.variant == ""
+        assert metric.to_dict()["layout"] == "grid"
+
+    def test_has_feature_unknown_is_false(self, metric_factory: Any) -> None:
+        assert metric_factory().has_feature("bogus") is False
+
+    def test_features_in_to_dict(self, metric_factory: Any) -> None:
+        metric = metric_factory(class_attrs={"features": frozenset({const.MetricFeature.REFRESH})})
+        assert metric.to_dict()["features"] == ["refresh"]
+
+    def test_can_export_requires_feature(self, metric_factory: Any) -> None:
+        metric = metric_factory(class_attrs={"features": frozenset({const.MetricFeature.REFRESH})})
+        assert metric.can_export() is False
+
+    def test_can_export_requires_formats(self, metric_factory: Any) -> None:
+        metric = metric_factory(class_attrs={"supported_export_formats": []})
+        assert metric.can_export() is False
+
+    def test_can_embed(self, metric_factory: Any) -> None:
+        assert metric_factory().can_embed() is True
+
+        share_only = metric_factory(class_attrs={"features": frozenset({const.MetricFeature.SHARE})})
+        assert share_only.can_embed() is True
+
+        neither = metric_factory(class_attrs={"features": frozenset({const.MetricFeature.REFRESH})})
+        assert neither.can_embed() is False
+
+    def test_stat_metric_defaults(self) -> None:
+        class Tile(StatMetric):
+            def __init__(self) -> None:
+                super().__init__(name="tile")
+
+            def get_data(self) -> int:
+                return 3
+
+            def get_stat_data(self) -> dict[str, Any]:
+                return {"value": self.get_data()}
+
+        tile = Tile()
+        assert tile.features == frozenset()
+        assert tile.layout is const.MetricLayout.STRIP
+        assert tile.variant == "plain"
+        assert tile.default_visualization_id == const.VisualizationType.STAT.value
+        assert tile.can_export() is False
+        assert tile.can_embed() is False
+        assert tile._compute_viz_data(const.VisualizationType.STAT) == {"value": 3}
+
+    def test_get_stat_data_default_none(self, metric_factory: Any) -> None:
+        assert metric_factory().get_stat_data() is None
 
     def test_get_export_data_falls_back_to_table(self) -> None:
         class TableMetric(MetricBase):

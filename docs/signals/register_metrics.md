@@ -3,7 +3,7 @@
 The `ckanext-better-stats` extension exposes `register_metrics_signal`, a blinker signal that allows external CKAN extensions to register their own custom metrics.
 
 !!! tip
-    Not limited to the four built-in visualization types either — see
+    Not limited to the built-in visualization types either — see
     [Register Visualizations](./register_visualizations.md) to add your own
     (maps, word clouds, sparklines, …).
 

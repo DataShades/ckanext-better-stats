@@ -1,7 +1,7 @@
 """Pluggable visualization-type registry.
 
 A *visualization* is one way a metric can be rendered (``chart``, ``table``,
-``card``, ``progress`` — and anything an extension wants to add, e.g. a map).
+``card``, ``progress``, ``stat`` — and anything an extension wants to add, e.g. a map).
 
 Each visualization has a backend descriptor (:class:`Visualization`: an ``id``,
 a translated ``label`` and an ``icon`` for the pill switcher) and a matching
@@ -9,7 +9,7 @@ frontend renderer registered on the JS side via ``ckan.bstats.registerRenderer``
 The data itself is produced by the metric through a conventionally named method
 ``get_<id>_data`` (see :meth:`MetricBase._compute_viz_data`).
 
-The four built-ins are registered at import time so the registry is always
+The built-ins are registered at import time so the registry is always
 usable, even outside the CKAN plugin lifecycle (e.g. mkdocs). Extensions add
 their own by connecting a receiver to :data:`register_visualizations_signal`
 and calling :meth:`VisualizationRegistry.register` from it.
@@ -120,4 +120,7 @@ VisualizationRegistry.register(
 )
 VisualizationRegistry.register(
     Visualization(const.VisualizationType.PROGRESS.value, tk._("Progress"), "fa fa-tasks"),
+)
+VisualizationRegistry.register(
+    Visualization(const.VisualizationType.STAT.value, tk._("Stat"), "fa fa-hashtag"),
 )

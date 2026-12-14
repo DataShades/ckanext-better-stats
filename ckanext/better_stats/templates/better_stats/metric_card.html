@@ -1,6 +1,21 @@
 {% from "better_stats/embed_modal.html" import embed_modal with context %}
 {% set content_id = (content_id_prefix if content_id_prefix is defined else "") + metric.name %}
 {% set is_favorite = is_favorite if is_favorite is defined else false %}
+{% set embed = embed if embed is defined else false %}
+
+{# ── Optional controls, switched by MetricBase.features ── #}
+{% set show_favorite = metric.has_feature("favorite") and not embed and not current_user.is_anonymous %}
+{% set show_refresh = metric.has_feature("refresh") %}
+{% set show_share = metric.has_feature("share") and not embed %}
+{% set show_embed = metric.has_feature("embed") and not embed %}
+{% set data_formats = metric.supported_export_formats | reject("equalto", "image") | list if metric.can_export() else [] %}
+{% set show_export_image = metric.can_export() and "image" in metric.supported_export_formats %}
+{% set show_actions = data_formats or show_export_image or show_embed %}
+{% set show_controls = show_favorite or show_refresh or show_share or show_actions %}
+{% set show_access_badge = metric.has_feature("access_badge") and not embed %}
+{% set show_cache_age = metric.has_feature("cache_age") and not embed %}
+{% set show_expand = metric.has_feature("expand") and not embed %}
+{% set show_footer = show_access_badge or show_cache_age or show_expand %}
 
 <div class="metric-container"
      data-metric="{{ metric.name }}"
@@ -10,7 +25,7 @@
      data-description="{{ metric.description }}"
      style="--col-span:{{ metric.col_span }};--row-span:{{ metric.row_span }}">
 
-    <div class="metric-card">
+    <div class="metric-card{% if metric.variant %} metric-card--{{ metric.variant }}{% endif %}">
 
         {# ── Header: icon + title | actions dropdown ── #}
         <div class="metric-header">
@@ -22,8 +37,9 @@
                 {% endif %}
             </span>
 
+            {% if show_controls %}
             <div class="metric-control d-flex align-items-center">
-                {% if not embed and not current_user.is_anonymous %}
+                {% if show_favorite %}
                     <button class="btn btn-sm favorite-btn"
                             data-metric="{{ metric.name }}"
                             title="{{ _('Add to favorites') if not is_favorite else _('Remove from favorites') }}">
@@ -31,34 +47,35 @@
                     </button>
                 {% endif %}
 
-                <button class="btn btn-sm refresh-metric" data-metric="{{ metric.name }}" title="{{ _('Refresh') }}">
-                    <i class="fa fa-refresh fa-fw"></i>
-                </button>
+                {% if show_refresh %}
+                    <button class="btn btn-sm refresh-metric" data-metric="{{ metric.name }}" title="{{ _('Refresh') }}">
+                        <i class="fa fa-refresh fa-fw"></i>
+                    </button>
+                {% endif %}
 
-                {% if not embed %}
+                {% if show_share %}
                     <button class="btn btn-sm share-metric" data-metric="{{ metric.name }}" title="{{ _('Copy link') }}">
                         <i class="fa fa-link fa-fw"></i>
                     </button>
                 {% endif %}
 
+                {% if show_actions %}
                 <div class="dropdown">
                     <button class="metric-actions-btn" data-bs-toggle="dropdown"
                             aria-expanded="false" title="{{ _('Actions') }}">
                         <i class="fa fa-ellipsis-v"></i>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        {% for fmt in metric.supported_export_formats %}
-                            {% if fmt != 'image' %}
+                        {% for fmt in data_formats %}
                             <li>
                                 <a class="dropdown-item export-btn" href="#"
                                 data-metric="{{ metric.name }}" data-format="{{ fmt }}">
                                     <i class="fa fa-download me-2 fa-fw"></i>{{ _('Export') }} {{ fmt | upper }}
                                 </a>
                             </li>
-                            {% endif %}
                         {% endfor %}
 
-                        {% if 'image' in metric.supported_export_formats %}
+                        {% if show_export_image %}
                             <li>
                                 <a class="dropdown-item export-image-btn" href="#"
                                 data-metric="{{ metric.name }}">
@@ -67,8 +84,10 @@
                             </li>
                         {% endif %}
 
-                        {% if not embed %}
-                            <li><hr class="dropdown-divider"></li>
+                        {% if show_embed %}
+                            {% if data_formats or show_export_image %}
+                                <li><hr class="dropdown-divider"></li>
+                            {% endif %}
                             <li>
                                 <a class="dropdown-item bstats-embed-btn" href="#"
                                 data-metric="{{ metric.name }}"
@@ -80,12 +99,14 @@
                         {% endif %}
                     </ul>
                 </div>
+                {% endif %}
             </div>
+            {% endif %}
         </div>
 
         {# ── Pill-style viz switcher (only when >1 option) ── #}
         {% set visualizations = metric.get_visualizations() %}
-        {% if visualizations | length > 1 %}
+        {% if metric.has_feature("viz_switcher") and visualizations | length > 1 %}
             <div class="metric-viz-switcher">
                 {% for viz in visualizations %}
                 <button class="viz-pill{% if viz.name == metric.default_visualization_id %} active{% endif %}"
@@ -105,8 +126,9 @@
         </div>
 
         {# ── Footer: cache age | expand ── #}
-        {% if not embed %}
+        {% if show_footer %}
         <div class="metric-footer">
+            {% if show_access_badge %}
             <span
                 class="badge badge-access badge-access-{{ metric.access_level }} d-flex gap-1 align-items-baseline"
                 {% if metric.access_level == 'authenticated' %}
@@ -126,21 +148,26 @@
                     <i class="fa fa-user-secret"></i>
                 {% endif %}
             </span>
+            {% endif %}
 
+            {% if show_cache_age %}
             <span class="metric-cache-age" data-metric="{{ metric.name }}">{{ _("Updating...") }}</span>
+            {% endif %}
 
+            {% if show_expand %}
             <button class="metric-expand-btn"
                     data-metric="{{ metric.name }}"
                     data-bs-toggle="modal"
                     data-bs-target="#bstats-fullscreen-modal">
                 <i class="fa fa-expand me-2"></i>{{ _('Expand') }}
             </button>
+            {% endif %}
         </div>
         {% endif %}
 
     </div>{# /.metric-card #}
 </div>{# /.metric-container #}
 
-{% if not embed %}
+{% if show_embed %}
     {{ embed_modal(metric) }}
 {% endif %}

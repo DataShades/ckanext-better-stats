@@ -4,7 +4,7 @@ from ckan import plugins as p
 
 from ckanext.better_stats.metrics.base import MetricRegistry
 
-from .base import MetricBase
+from .base import MetricBase, StatMetric
 from .dataset_metrics import (
     DatasetCountMetric,
     DatasetCreationHistoryMetric,
@@ -30,6 +30,7 @@ from .system_metrics import CPUMetric, DiskUsageMetric, MemoryMetric
 
 __all__ = [
     "MetricBase",
+    "StatMetric",
     "DatasetCountMetric",
     "DatasetsByOrganizationMetric",
     "DatasetCreationHistoryMetric",

@@ -1,4 +1,13 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 import ckan.plugins.toolkit as tk
+
+from ckanext.better_stats import const
+
+if TYPE_CHECKING:
+    from ckanext.better_stats.metrics.base import MetricBase
 
 BYTE_MULTIPLIER = 1024.0
 
@@ -17,6 +26,19 @@ def bs_get_embed_code(metric_name: str, width: str = "600", height: str = "400")
         f'style="border:1px solid #e2e8f0;border-radius:8px">'
         f"</iframe>"
     )
+
+
+def bs_metrics_by_layout(metrics: list[MetricBase]) -> list[tuple[str, list[MetricBase]]]:
+    """Split *metrics* by layout: ``[(layout, metrics), ...]``.
+
+    Layouts come in :class:`~ckanext.better_stats.const.MetricLayout` order
+    and empty ones are left out. Metrics keep their order within a layout.
+    """
+    return [
+        (layout.value, bucket)
+        for layout in const.MetricLayout
+        if (bucket := [metric for metric in metrics if metric.layout is layout])
+    ]
 
 
 def bs_format_bytes(num_bytes: float) -> str:

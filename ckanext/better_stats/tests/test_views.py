@@ -10,7 +10,7 @@ import pytest
 from openpyxl import load_workbook
 
 from ckanext.better_stats import const
-from ckanext.better_stats.metrics.base import MetricBase, MetricRegistry
+from ckanext.better_stats.metrics.base import MetricBase, MetricRegistry, StatMetric
 from ckanext.better_stats.model import MetricConfig, UserFavorite
 from ckanext.better_stats.views.dashboard import MetricExporter
 
@@ -38,6 +38,24 @@ class AdminMetric(MetricBase):
 
     def get_data(self) -> int:
         return 10
+
+
+class PlainStatMetric(StatMetric):
+    def __init__(self) -> None:
+        super().__init__(name="plain_metric", title="Datasets followed", access_level="public")
+
+    def get_data(self) -> int:
+        return 12
+
+    def get_stat_data(self) -> dict[str, Any]:
+        return {"value": self.get_data(), "caption": "across 4 courses"}
+
+
+@pytest.fixture
+def plain_metric_only(fresh_registry: Any) -> Any:
+    MetricRegistry._loaded = True
+    MetricRegistry.register("plain_metric", PlainStatMetric)
+    return
 
 
 @pytest.fixture
@@ -211,6 +229,89 @@ class TestDashboardEndpoints:
         body = json.loads(response.body)
         assert body["is_favorite"] is False
         assert UserFavorite.get(sysadmin["id"], "public_metric") is None
+
+
+@pytest.mark.usefixtures("with_plugins", "clean_db")
+class TestMetricFeatures:
+    def test_stat_data_served(self, app: Any, plain_metric_only: Any) -> None:
+        response = app.get("/better_stats/metric/plain_metric")
+        body = json.loads(response.body)
+        assert body["type"] == const.VisualizationType.STAT.value
+        assert body["data"] == {"value": 12, "caption": "across 4 courses"}
+
+    def test_dashboard_hides_controls(self, app: Any, sysadmin: dict[str, Any], plain_metric_only: Any) -> None:
+        response = app.get("/better_stats/dashboard", headers={"Authorization": sysadmin["token"]})
+        assert 'data-metric="plain_metric"' in response.body
+        assert "metric-card--plain" in response.body
+        for control in ("favorite-btn", "refresh-metric", "share-metric", "metric-actions-btn", "metric-footer"):
+            assert control not in response.body
+
+    def test_dashboard_shows_controls_by_default(
+        self, app: Any, sysadmin: dict[str, Any], public_metric_only: Any
+    ) -> None:
+        response = app.get("/better_stats/dashboard", headers={"Authorization": sysadmin["token"]})
+        for control in ("favorite-btn", "refresh-metric", "share-metric", "metric-actions-btn", "metric-footer"):
+            assert control in response.body
+        assert "metric-card--plain" not in response.body
+
+    def test_plain_metric_in_strip(self, app: Any, sysadmin: dict[str, Any], plain_metric_only: Any) -> None:
+        MetricRegistry.register("public_metric", PublicMetric)
+
+        body = app.get("/better_stats/dashboard", headers={"Authorization": sysadmin["token"]}).body
+        strip = body.index('class="stats-strip"')
+        grid = body.index('class="stats-grid"', strip)
+
+        assert strip < body.index('data-metric="plain_metric"') < grid
+        assert body.index('data-metric="public_metric"') > grid
+
+    def test_no_strip_without_plain_metrics(self, app: Any, sysadmin: dict[str, Any], public_metric_only: Any) -> None:
+        body = app.get("/better_stats/dashboard", headers={"Authorization": sysadmin["token"]}).body
+        assert "stats-strip" not in body
+
+    def test_settings_hide_spans_outside_grid(self, app: Any, sysadmin: dict[str, Any], plain_metric_only: Any) -> None:
+        body = app.get("/better_stats/settings", headers={"Authorization": sysadmin["token"]}).body
+        assert ">Auto<" in body
+        assert 'data-field="col_span"' not in body
+        assert 'data-field="row_span"' not in body
+
+    def test_export_refused(self, app: Any, plain_metric_only: Any) -> None:
+        response = app.get("/better_stats/export/plain_metric?format=csv", status=403)
+        assert response.status_code == 403
+
+    def test_embed_refused(self, app: Any, plain_metric_only: Any) -> None:
+        response = app.get("/better_stats/embed/plain_metric", status=404)
+        assert response.status_code == 404
+
+    def test_embed_allowed_with_share_only(self, app: Any, plain_metric_only: Any) -> None:
+        with mock.patch.object(PlainStatMetric, "features", frozenset({const.MetricFeature.SHARE})):
+            response = app.get("/better_stats/embed/plain_metric")
+        assert response.status_code == 200
+
+    def test_favorite_refused(self, app: Any, sysadmin: dict[str, Any], plain_metric_only: Any) -> None:
+        response = app.post(
+            "/better_stats/favorites/toggle/plain_metric",
+            headers={"Authorization": sysadmin["token"]},
+            status=400,
+        )
+        assert response.status_code == 400
+        assert UserFavorite.get(sysadmin["id"], "plain_metric") is None
+
+    def test_existing_favorite_can_be_removed(self, app: Any, sysadmin: dict[str, Any], plain_metric_only: Any) -> None:
+        UserFavorite.add(sysadmin["id"], "plain_metric")
+
+        response = app.post(
+            "/better_stats/favorites/toggle/plain_metric",
+            headers={"Authorization": sysadmin["token"]},
+        )
+        assert json.loads(response.body)["is_favorite"] is False
+
+    def test_favorites_group_skips_metric_without_feature(
+        self, app: Any, sysadmin: dict[str, Any], plain_metric_only: Any
+    ) -> None:
+        UserFavorite.add(sysadmin["id"], "plain_metric")
+
+        response = app.get("/better_stats/dashboard", headers={"Authorization": sysadmin["token"]})
+        assert 'data-content-id="fav-plain_metric"' not in response.body
 
 
 @pytest.mark.usefixtures("with_plugins")

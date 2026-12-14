@@ -144,8 +144,23 @@
     }
 }
 
+// Compact strip of plain tiles above a group's grid: as many columns as
+// fit (at least 220px each), stretched to fill the row, rows sized to content.
+.stats-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 1.25rem;
+    margin-top: 1.25rem;
+
+    .metric-container {
+        grid-column: auto;
+        grid-row: auto;
+    }
+}
+
 // Collapsed grid — hidden but metrics remain loaded
-.stats-grid.is-collapsed {
+.stats-grid.is-collapsed,
+.stats-grid-group.is-collapsed {
     display: none;
 }
 

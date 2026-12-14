@@ -19,6 +19,9 @@ from ckanext.better_stats.visualization import (
 # members or as plain string ids registered by an extension.
 VizRef = const.VisualizationType | str
 
+# Every optional card control, the default for :attr:`MetricBase.features`.
+ALL_FEATURES: frozenset[const.MetricFeature] = frozenset(const.MetricFeature)
+
 log = logging.getLogger(__name__)
 
 
@@ -46,6 +49,15 @@ class MetricBase(ABC):
       must respect CKAN's SOLR ``permission_labels``, i.e. when the data
       shown should differ depending on which datasets the requesting user is
       allowed to see.
+
+    The :attr:`features` class variable lists the optional card controls
+    (favorite, refresh, export, embed, ...) the metric supports.  All of them
+    are on by default; narrow the set to hide a control.  Features backed by
+    an endpoint (export, embed/share, favorite) are refused server-side too.
+
+    The :attr:`layout` class variable picks the dashboard container the card
+    is placed in (see :class:`~ckanext.better_stats.const.MetricLayout`), and
+    :attr:`variant` is a style modifier rendered as ``metric-card--<variant>``.
     """
 
     supported_visualizations: ClassVar[list[VizRef]] = [const.VisualizationType.CHART]
@@ -54,6 +66,9 @@ class MetricBase(ABC):
     supported_export_formats: ClassVar[list[str]] = ["csv", "json", "xlsx", "image"]
     scope: ClassVar[const.MetricScope] = const.MetricScope.GLOBAL
     group: ClassVar[const.MetricGroup] = const.GENERAL_GROUP
+    features: ClassVar[frozenset[const.MetricFeature]] = ALL_FEATURES
+    layout: ClassVar[const.MetricLayout] = const.MetricLayout.GRID
+    variant: ClassVar[str] = ""
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Validate the visualization configuration of every metric subclass."""
@@ -153,6 +168,17 @@ class MetricBase(ABC):
         """
         return None
 
+    def get_stat_data(self) -> dict[str, Any] | None:
+        """Return stat-tile data, or ``None`` if unsupported.
+
+        Return ``{"value": ..., "caption": str, "secondary": {...}}`` where
+        ``caption`` and ``secondary`` are optional.  ``secondary`` renders next
+        to the main value as ``{"value": ..., "suffix": str, "icon": str}``
+        (e.g. a ``4.4 / 5`` rating with a star icon), all keys but ``value``
+        optional.  The tile's icon and title come from the metric itself.
+        """
+        return None
+
     def _compute_viz_data(self, viz_type: VizRef) -> dict[str, Any] | None:
         """Dispatch to the appropriate visualization method without caching.
 
@@ -160,7 +186,7 @@ class MetricBase(ABC):
         ``get_foo_data`` method on the metric.  This is what lets an extension
         add a brand-new visualization type (e.g. ``user_map`` ->
         ``get_user_map_data``) without any change to this class.  The four
-        built-ins (``chart``/``table``/``card``/``progress``) follow the same
+        built-ins (``chart``/``table``/``card``/``progress``/``stat``) follow the same
         convention.  Returns ``None`` for unknown or unsupported types.
         """
         handler: Callable[[], dict[str, Any] | None] | None = getattr(self, f"get_{viz_id(viz_type)}_data", None)
@@ -207,7 +233,7 @@ class MetricBase(ABC):
 
         For **global** metrics one key per *supported* visualization is deleted
         directly (covering custom visualization types registered by extensions,
-        not just the built-in four).
+        not just the built-ins).
 
         For **user-scoped** metrics a Redis ``SCAN`` is used to delete every
         entry matching ``better_stats:user:*:metric:<name>:*``, covering all
@@ -237,9 +263,29 @@ class MetricBase(ABC):
         return [VisualizationRegistry.resolve(v) for v in self.supported_visualizations]
 
     @classmethod
+    def has_feature(cls, feature: const.MetricFeature | str) -> bool:
+        """Return ``True`` if the metric supports the optional *feature*.
+
+        *feature* may be a :class:`~ckanext.better_stats.const.MetricFeature`
+        member or its string value (handy in templates).
+        """
+        try:
+            return const.MetricFeature(feature) in cls.features
+        except ValueError:
+            return False
+
+    @classmethod
     def can_export(cls) -> bool:
         """Return ``True`` if metric data may be exported."""
-        return True
+        return cls.has_feature(const.MetricFeature.EXPORT) and bool(cls.supported_export_formats)
+
+    @classmethod
+    def can_embed(cls) -> bool:
+        """Return ``True`` if the metric may be served on the embed page.
+
+        Both the embed snippet and the copied share link point at it.
+        """
+        return cls.has_feature(const.MetricFeature.EMBED) or cls.has_feature(const.MetricFeature.SHARE)
 
     def get_export_data(self) -> dict[str, Any]:
         """Return data in export format (defaults to table data)."""
@@ -265,8 +311,28 @@ class MetricBase(ABC):
             ],
             "default_visualization": self.default_visualization_id,
             "supported_export_formats": list(self.supported_export_formats),
+            "features": sorted(f.value for f in self.features),
+            "layout": self.layout.value,
+            "variant": self.variant,
             "access_level": self.access_level,
         }
+
+
+class StatMetric(MetricBase):
+    """A plain stat tile: icon, title, a big value and an optional caption.
+
+    No card controls (favorite, refresh, export, embed, ...), a single
+    ``stat`` visualization, placed in the compact strip with the ``plain``
+    style.  Subclasses implement :meth:`get_data` and :meth:`get_stat_data`;
+    widen :attr:`features` to bring a control back.
+    """
+
+    supported_visualizations: ClassVar[list[VizRef]] = [const.VisualizationType.STAT]
+    default_visualization: ClassVar[VizRef] = const.VisualizationType.STAT
+    supported_export_formats: ClassVar[list[str]] = []
+    features: ClassVar[frozenset[const.MetricFeature]] = frozenset()
+    layout: ClassVar[const.MetricLayout] = const.MetricLayout.STRIP
+    variant: ClassVar[str] = "plain"
 
 
 register_metrics_signal = tk.signals.ckanext.signal(

@@ -145,6 +145,59 @@
   }
 }
 
+// Stat tile: big value, optional secondary value, caption
+.metric-stat {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.25rem;
+
+  .metric-stat-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .metric-stat-value {
+    font-size: 2.5rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--bs-color);
+  }
+
+  .metric-stat-secondary {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3rem;
+  }
+
+  .metric-stat-secondary-icon {
+    font-size: 1.1rem;
+    color: #f59e0b;
+  }
+
+  .metric-stat-secondary-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--bs-color);
+  }
+
+  .metric-stat-secondary-suffix,
+  .metric-stat-caption {
+    color: #64748b;
+  }
+
+  .metric-stat-secondary-suffix {
+    font-size: 1.1rem;
+  }
+
+  .metric-stat-caption {
+    font-size: 0.875rem;
+  }
+}
+
 // Access-denied overlay
 .access-denied {
   background-color: #f8f8f8;

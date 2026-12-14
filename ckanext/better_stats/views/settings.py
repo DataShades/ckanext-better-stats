@@ -38,6 +38,7 @@ class BetterStatsSettingsView(MethodView):
                     "order": cfg.order if cfg else metric.order,
                     "col_span": cfg.col_span if cfg else metric.col_span,
                     "row_span": cfg.row_span if cfg else metric.row_span,
+                    "layout": metric.layout,
                     "access_level": (cfg.access_level or metric.access_level) if cfg else metric.access_level,
                     "cache_timeout": cfg.cache_timeout if cfg else metric.cache_timeout,
                 }

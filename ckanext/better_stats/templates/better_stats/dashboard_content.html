@@ -61,36 +61,43 @@ user_favorites - set of favorited metric names (empty set for anonymous users).
                     </button>
                 </div>
 
-                <div class="stats-grid {% if group.name == 'favorites' and not group_metrics %}is-collapsed{% endif %}" id="bstats-grid-{{ group.name }}">
-                    {% if group.name == 'favorites' %}
-                        {# Favorites section: special empty / anon states #}
-                        {% if current_user.is_anonymous %}
-                            <div class="bstats-fav-empty col-span-full">
+                {% if group.name == 'favorites' %}
+                <div class="stats-grid {% if not group_metrics %}is-collapsed{% endif %}" id="bstats-grid-{{ group.name }}">
+                    {# Favorites section: special empty / anon states #}
+                    {% if current_user.is_anonymous %}
+                        <div class="bstats-fav-empty col-span-full">
+                            <i class="fa-regular fa-star"></i>
+                            <p class="mb-0">
+                                <a href="{{ h.url_for('user.login', came_from=request.full_path) }}">{{ _('Log in') }}</a>
+                                {{ _('to add metrics to your favorites.') }}
+                            </p>
+                        </div>
+                    {% elif not group_metrics %}
+                        <div class="bstats-fav-empty col-span-full">
+                            <p class="mb-0">
+                                {{ _('No favorites yet — click the') }}
                                 <i class="fa-regular fa-star"></i>
-                                <p class="mb-0">
-                                    <a href="{{ h.url_for('user.login', came_from=request.full_path) }}">{{ _('Log in') }}</a>
-                                    {{ _('to add metrics to your favorites.') }}
-                                </p>
-                            </div>
-                        {% elif not group_metrics %}
-                            <div class="bstats-fav-empty col-span-full">
-                                <p class="mb-0">
-                                    {{ _('No favorites yet — click the') }}
-                                    <i class="fa-regular fa-star"></i>
-                                    {{ _('on any metric to add it here.') }}
-                                </p>
-                            </div>
-                        {% else %}
-                            {% for metric in group_metrics %}
-                                {% snippet 'better_stats/metric_card.html', metric=metric, is_favorite=true, content_id_prefix="fav-" %}
-                            {% endfor %}
-                        {% endif %}
+                                {{ _('on any metric to add it here.') }}
+                            </p>
+                        </div>
                     {% else %}
                         {% for metric in group_metrics %}
-                            {% snippet 'better_stats/metric_card.html', metric=metric, is_favorite=(metric.name in user_favorites) %}
+                            {% snippet 'better_stats/metric_card.html', metric=metric, is_favorite=true, content_id_prefix="fav-" %}
                         {% endfor %}
                     {% endif %}
                 </div>
+                {% else %}
+                {# One container per layout (stats-strip, stats-grid, ...), collapsed together by the group toggle #}
+                <div class="stats-grid-group" id="bstats-grid-{{ group.name }}">
+                    {% for layout, layout_metrics in h.bs_metrics_by_layout(group_metrics) %}
+                    <div class="stats-{{ layout }}">
+                        {% for metric in layout_metrics %}
+                            {% snippet 'better_stats/metric_card.html', metric=metric, is_favorite=(metric.name in user_favorites) %}
+                        {% endfor %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
 
             </div>
         {% endfor %}

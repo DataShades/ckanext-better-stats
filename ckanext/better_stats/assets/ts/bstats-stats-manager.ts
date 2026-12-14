@@ -145,6 +145,7 @@ class BetterStatsManager {
             case VIZ.TABLE: this.renderTable(container, data, id); return;
             case VIZ.CARD: this.renderCard(container, data); return;
             case VIZ.PROGRESS: this.renderProgress(container, data); return;
+            case VIZ.STAT: this.renderStat(container, data); return;
         }
 
         // Custom visualization registered by an extension via
@@ -328,6 +329,51 @@ class BetterStatsManager {
             textContent: String(cardData.label ?? ""),
         }));
         container.appendChild(div);
+    }
+
+    // Plain stat tile: big value, optional secondary value and caption. The
+    // icon and title are already in the card header.
+    renderStat(container: HTMLElement, data: any) {
+        const stat = data.data;
+        if (!stat || stat.value === null || stat.value === undefined) {
+            container.appendChild(this._emptyEl());
+            return;
+        }
+
+        const wrapper = this._el("div", { className: "metric-stat" });
+        const row = this._el("div", { className: "metric-stat-row" });
+        row.appendChild(this._el("span", {
+            className: "metric-stat-value",
+            textContent: typeof stat.value === "number" ? this.formatNumber(stat.value) : String(stat.value),
+        }));
+
+        const secondary = stat.secondary;
+        if (secondary && secondary.value !== null && secondary.value !== undefined) {
+            const sec = this._el("span", { className: "metric-stat-secondary" });
+            if (secondary.icon) {
+                sec.appendChild(this._el("i", { className: `${secondary.icon} metric-stat-secondary-icon` }));
+            }
+            sec.appendChild(this._el("span", {
+                className: "metric-stat-secondary-value",
+                textContent: String(secondary.value),
+            }));
+            if (secondary.suffix) {
+                sec.appendChild(this._el("span", {
+                    className: "metric-stat-secondary-suffix",
+                    textContent: String(secondary.suffix),
+                }));
+            }
+            row.appendChild(sec);
+        }
+        wrapper.appendChild(row);
+
+        if (stat.caption) {
+            wrapper.appendChild(this._el("div", {
+                className: "metric-stat-caption",
+                textContent: String(stat.caption),
+            }));
+        }
+        container.appendChild(wrapper);
     }
 
     async switchVisualization(metricName: string, vizType: string, pill: HTMLElement) {

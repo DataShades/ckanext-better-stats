@@ -25,6 +25,13 @@
     color: #e2e8f0;
   }
 
+  .metric-card--plain .metric-title-group,
+  .metric-card--plain .metric-title-group i,
+  .metric-stat-secondary-suffix,
+  .metric-stat-caption {
+    color: #94a3b8;
+  }
+
   .metric-actions-btn {
     &:hover {
       color: #e2e8f0;
