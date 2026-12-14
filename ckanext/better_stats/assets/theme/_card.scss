@@ -9,21 +9,9 @@
     flex-direction: column;
 }
 
-// Plain card (no controls at all): compact, muted uppercase title
+// Plain card (no controls at all)
 .metric-card--plain {
     padding: 1.25rem;
-
-    .metric-title-group {
-        font-size: 0.75rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: #64748b;
-
-        i {
-            color: #64748b;
-        }
-    }
 
     .metric-content {
         min-height: 0;

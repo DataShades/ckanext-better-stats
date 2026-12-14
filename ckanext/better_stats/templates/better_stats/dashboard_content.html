@@ -43,7 +43,7 @@ active_group - name of the pre-selected group, or "all".
 
             {% for group, _ in groups %}
                 <button class="bstats-group-pill {% if active_group == group.name %}active{% endif %}" data-group="{{ group.name }}">
-                    {% if group.icon %}<i class="{{ group.icon }}"></i>{% endif %}
+                    {% if group.icon %}<i class="{{ group.icon }} bstats-group-icon"></i>{% endif %}
                     {{ group.label }}
                 </button>
             {% endfor %}
@@ -57,7 +57,7 @@ active_group - name of the pre-selected group, or "all".
                     <button class="bstats-group-toggle" type="button"
                             data-group="{{ group.name }}" aria-expanded="true">
                         <i class="fa fa-chevron-down bstats-group-chevron"></i>
-                        {% if group.icon %}<i class="{{ group.icon }} ms-1 text-muted"></i>{% endif %}
+                        {% if group.icon %}<i class="{{ group.icon }} ms-1 text-muted bstats-group-icon"></i>{% endif %}
                         <span class="bstats-group-label">{{ group.label }}</span>
                         <span class="badge badge-dashboard ms-2 bstats-group-count">{{ group_metrics|length }}</span>
                     </button>
