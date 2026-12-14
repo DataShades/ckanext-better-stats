@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 import ckan.plugins.toolkit as tk
@@ -61,6 +61,54 @@ class ExportFormat(Enum):
     JSON = "json"
     XLSX = "xlsx"
     IMAGE = "image"
+
+
+@dataclass(frozen=True)
+class FilterOption:
+    """One choice of a :class:`MetricFilter`.
+
+    ``group`` is an optional heading: consecutive options sharing it are
+    listed under it in the dropdown (e.g. quarters under their year).
+    """
+
+    value: str
+    label: str
+    group: str = ""
+
+
+@dataclass(frozen=True)
+class MetricFilter:
+    """A dropdown on the metric card that narrows the data the metric shows.
+
+    The selected value reaches the metric as the ``filter.<name>`` query
+    argument and is read back from :attr:`MetricBase.filter_values`. A value
+    that is not among ``options`` falls back to ``default``.
+    """
+
+    name: str
+    label: str
+    options: list[FilterOption] = field(default_factory=list)
+    default: str = ""
+
+    def option(self, value: str) -> FilterOption | None:
+        """Return the option with *value*, or ``None``."""
+        return next((option for option in self.options if option.value == value), None)
+
+    def grouped_options(self) -> list[tuple[str, list[FilterOption]]]:
+        """Return the options as ``[(group, [option, ...]), ...]``, keeping their order.
+
+        Consecutive options with the same ``group`` form one bucket; ungrouped
+        options get an empty heading.
+        """
+        buckets: list[tuple[str, list[FilterOption]]] = []
+
+        for option in self.options:
+            if buckets and buckets[-1][0] == option.group:
+                buckets[-1][1].append(option)
+            else:
+                buckets.append((option.group, [option]))
+
+        return buckets
 
 
 @dataclass

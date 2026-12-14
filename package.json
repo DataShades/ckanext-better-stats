@@ -11,6 +11,7 @@
     },
     "devDependencies": {
         "@types/jquery": "^3.5.29",
+        "echarts": "6.0.0",
         "esbuild": "^0.28.0",
         "gulp-clean-css": "^4.3.0",
         "gulp-header": "^2.0.12",
@@ -21,6 +22,7 @@
         "build": "gulp build",
         "ts-build": "tsc && esbuild ckanext/better_stats/assets/ts/bstats-entry.ts --bundle --minify --outfile=ckanext/better_stats/assets/js/bstats.min.js && rm ckanext/better_stats/assets/js/bstats-*.js",
         "ts-watch": "tsc -w",
-        "ts-build-demo": "tsc && esbuild ckanext/better_stats_demo/assets/ts/bstats-demo.ts --bundle --minify --outfile=ckanext/better_stats_demo/assets/js/bstats-demo.min.js"
+        "ts-build-demo": "tsc && esbuild ckanext/better_stats_demo/assets/ts/bstats-demo.ts --bundle --minify --outfile=ckanext/better_stats_demo/assets/js/bstats-demo.min.js",
+        "echarts-build": "esbuild ckanext/better_stats/assets/vendor-src/echarts.js --bundle --minify --format=iife --legal-comments=none --banner:js=\"// ECharts 6.0.0, custom build: ckanext/better_stats/assets/vendor-src/echarts.js\" --outfile=ckanext/better_stats/assets/js/vendor/echarts.min.js"
     }
 }

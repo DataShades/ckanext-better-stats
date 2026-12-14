@@ -26,8 +26,14 @@
   }
 
   .metric-stat-secondary-suffix,
-  .metric-stat-caption {
+  .metric-stat-caption,
+  .metric-caption,
+  .metric-filter-label {
     color: #94a3b8;
+  }
+
+  .metric-filter-toggle {
+    border-color: #334155;
   }
 
   .metric-actions-btn {

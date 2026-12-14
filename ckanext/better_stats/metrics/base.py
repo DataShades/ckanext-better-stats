@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, ClassVar
+from urllib.parse import urlencode
 
 import ckan.plugins.toolkit as tk
 
@@ -58,6 +59,11 @@ class MetricBase(ABC):
     The :attr:`layout` class variable picks the dashboard container the card
     is placed in (see :class:`~ckanext.better_stats.const.MetricLayout`), and
     :attr:`variant` is a style modifier rendered as ``metric-card--<variant>``.
+
+    A metric may offer filters (see :meth:`get_filters`): dropdowns on the card
+    whose values are read back from :attr:`filter_values` and become part of
+    the cache key.  It may also return a short :meth:`get_caption`, shown
+    under the card title and recomputed with the data.
     """
 
     supported_visualizations: ClassVar[list[VizRef]] = [const.VisualizationType.CHART]
@@ -110,6 +116,18 @@ class MetricBase(ABC):
         self.order = order
         self.cache_timeout = cache_timeout
         self.access_level = access_level
+        # Selected filter values, set by :meth:`apply_filters`.
+        self.filter_values: dict[str, str] = {}
+        self._filters: list[const.MetricFilter] | None = None
+
+    @property
+    def base_cache_key(self) -> str:
+        """Return the cache key of the metric's unfiltered data (see :attr:`cache_key`)."""
+        if self.scope is const.MetricScope.USER:
+            user_id = tk.current_user.id or "anonymous"
+            return f"better_stats:user:{user_id}:metric:{self.name}"
+
+        return f"better_stats:global:metric:{self.name}"
 
     @property
     def cache_key(self) -> str:
@@ -122,12 +140,95 @@ class MetricBase(ABC):
         User-scoped metrics are keyed by the current user's ID::
 
             better_stats:user:<user_id>:metric:<name>
-        """
-        if self.scope is const.MetricScope.USER:
-            user_id = tk.current_user.id or "anonymous"
-            return f"better_stats:user:{user_id}:metric:{self.name}"
 
-        return f"better_stats:global:metric:{self.name}"
+        Filter values other than the defaults are appended, so each selection
+        is cached on its own::
+
+            better_stats:global:metric:<name>:f:<filter>=<value>&...
+        """
+        selected = self.selected_filters()
+
+        if not selected:
+            return self.base_cache_key
+
+        return f"{self.base_cache_key}:f:{urlencode(sorted(selected.items()))}"
+
+    def get_filters(self) -> list[const.MetricFilter]:
+        """Return the filters shown on the metric card, ``[]`` for none.
+
+        Called once per metric instance (a fresh one serves every request, see
+        :attr:`filters`), so the options may depend on the current user
+        (e.g. the organizations they belong to).
+        """
+        return []
+
+    @property
+    def filters(self) -> list[const.MetricFilter]:
+        """Return :meth:`get_filters`, computed once per metric instance."""
+        if self._filters is None:
+            self._filters = self.get_filters()
+        return self._filters
+
+    def apply_filters(self, args: Mapping[str, str]) -> None:
+        """Set :attr:`filter_values` from ``filter.<name>`` items of *args*.
+
+        *args* is usually the request's query arguments.  A missing value, or
+        one that is not among the filter's options, falls back to its default.
+        """
+        values: dict[str, str] = {}
+
+        for metric_filter in self.filters:
+            value = args.get(f"filter.{metric_filter.name}", metric_filter.default)
+            values[metric_filter.name] = value if metric_filter.option(value) else metric_filter.default
+
+        self.filter_values = values
+
+    def selected_filters(self) -> dict[str, str]:
+        """Return the filter values that differ from the filters' defaults."""
+        if not self.filter_values:
+            return {}
+
+        defaults = {f.name: f.default for f in self.filters}
+
+        return {name: value for name, value in self.filter_values.items() if value != defaults.get(name)}
+
+    def get_filter_value(self, name: str) -> str:
+        """Return the selected value of filter *name*, or its default."""
+        if name in self.filter_values:
+            return self.filter_values[name]
+
+        metric_filter = next((f for f in self.filters if f.name == name), None)
+        return metric_filter.default if metric_filter else ""
+
+    @classmethod
+    def has_caption(cls) -> bool:
+        """Return ``True`` if the metric overrides :meth:`get_caption`."""
+        return cls.get_caption is not MetricBase.get_caption
+
+    def get_caption(self) -> str | None:
+        """Return a short line shown under the card title, or ``None``.
+
+        E.g. ``"42 of 120 datasets updated"``.  It is cached with the data
+        and follows the selected filters.
+        """
+        return None
+
+    def get_cached_caption(self) -> str | None:
+        """Return :meth:`get_caption`, reading from cache when available."""
+        if not self.has_caption():
+            return None
+
+        key = f"{self.cache_key}:caption"
+
+        cached = cache.cache_get(key)
+        if cached is not None:
+            return cached
+
+        caption = self.get_caption()
+        if caption is not None:
+            cache.cache_set(key, caption, self.cache_timeout)
+
+        return caption
 
     @abstractmethod
     def get_data(self) -> dict[str, Any] | list[Any] | int | float:
@@ -225,6 +326,8 @@ class MetricBase(ABC):
         """
         if refresh:
             cache.cache_delete(f"{self.cache_key}:{viz_id(viz_type)}")
+            if self.has_caption():
+                cache.cache_delete(f"{self.cache_key}:caption")
 
         return self.get_viz_data(viz_type)
 
@@ -233,7 +336,8 @@ class MetricBase(ABC):
 
         For **global** metrics one key per *supported* visualization is deleted
         directly (covering custom visualization types registered by extensions,
-        not just the built-ins).
+        not just the built-ins), along with the caption and, by pattern, every
+        filtered entry.
 
         For **user-scoped** metrics a Redis ``SCAN`` is used to delete every
         entry matching ``better_stats:user:*:metric:<name>:*``, covering all
@@ -243,9 +347,18 @@ class MetricBase(ABC):
         """
         if self.scope is const.MetricScope.USER:
             cache.cache_delete_pattern(f"better_stats:user:*:metric:{self.name}:*")
-        else:
-            for viz in self.supported_visualizations:
-                cache.cache_delete(f"{self.cache_key}:{viz_id(viz)}")
+            return
+
+        base_key = self.base_cache_key
+
+        for viz in self.supported_visualizations:
+            cache.cache_delete(f"{base_key}:{viz_id(viz)}")
+
+        if self.has_caption():
+            cache.cache_delete(f"{base_key}:caption")
+
+        if self.filters:
+            cache.cache_delete_pattern(f"{base_key}:f:*")
 
     @property
     def default_visualization_id(self) -> str:
@@ -315,6 +428,15 @@ class MetricBase(ABC):
             "layout": self.layout.value,
             "variant": self.variant,
             "access_level": self.access_level,
+            "filters": [
+                {
+                    "name": f.name,
+                    "label": f.label,
+                    "default": f.default,
+                    "options": [{"value": o.value, "label": o.label, "group": o.group} for o in f.options],
+                }
+                for f in self.filters
+            ],
         }
 
 

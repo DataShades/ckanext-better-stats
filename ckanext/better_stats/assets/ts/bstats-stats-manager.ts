@@ -1,5 +1,6 @@
 import { VIZ, VizType } from "./bstats-types";
 import { getRenderer } from "./bstats-viz";
+import { hasActiveFilters, selectFilterOption, withFilters } from "./bstats-metric-filters";
 
 declare const echarts: any;
 declare const bootstrap: any;
@@ -23,6 +24,9 @@ class BetterStatsManager {
     private charts: Record<string, any>;
     private currentVizTypes: Record<string, VizType>;
     private loadTimes: Record<string, number>;
+    // Latest load per card, so a slower, older response (e.g. after a quick
+    // filter change) cannot overwrite a newer one.
+    private loadSeq: Record<string, number> = {};
     private defaultViz: VizType;
 
     constructor(container: HTMLElement) {
@@ -79,7 +83,24 @@ class BetterStatsManager {
         // Retry on error
         this.container.addEventListener("click", (e) => {
             const btn = (e.target as Element).closest(".retry-btn") as HTMLElement | null;
-            if (btn) this.refreshMetric(btn.dataset.metric!);
+            if (btn) this.refreshMetric(btn.dataset.metric!, btn.closest<HTMLElement>(".metric-container") ?? undefined);
+        });
+
+        // Card filter — reload just this card with the new selection
+        this.container.addEventListener("click", (e) => {
+            const option = (e.target as Element).closest<HTMLElement>(".metric-filter-option");
+            if (!option) return;
+
+            const card = selectFilterOption(option);
+            if (!card) return;
+
+            const contentId = card.dataset.contentId ?? card.dataset.metric!;
+            this.loadMetric(
+                card.dataset.metric!,
+                this.currentVizTypes[contentId] || this._toVizType(card.dataset.defaultViz),
+                false,
+                card,
+            );
         });
     }
 
@@ -115,27 +136,43 @@ class BetterStatsManager {
         const el = document.getElementById(`metric-${contentId}`);
         if (!el) return;
 
+        const seq = (this.loadSeq[contentId] ?? 0) + 1;
+        this.loadSeq[contentId] = seq;
+
         this._disposeChartById(contentId);
 
         el.innerHTML = this._skeletonHTML();
 
         try {
-            const url = ckan.url(`/better_stats/metric/${metricName}?type=${vizType}${refresh ? "&refresh=true" : ""}`);
+            const url = withFilters(
+                ckan.url(`/better_stats/metric/${metricName}?type=${vizType}${refresh ? "&refresh=true" : ""}`),
+                c,
+            );
             const resp = await fetch(url);
             const data = await resp.json();
+            if (this.loadSeq[contentId] !== seq) return;
 
             if (data.error) throw new Error(data.error);
 
             const servedType = data.type || vizType;
             el.innerHTML = "";
+            this._setCaption(c, data.caption);
             this.renderMetric(el, data, servedType, contentId);
             this.currentVizTypes[contentId] = servedType;
             this._updatePills(metricName, servedType, c ?? undefined);
             this.loadTimes[metricName] = Date.now();
             this._updateCacheAge(metricName);
         } catch (err) {
+            if (this.loadSeq[contentId] !== seq) return;
+            this._setCaption(c, null);
             el.replaceChildren(this._errorEl(metricName, (err as Error).message));
         }
+    }
+
+    // Fill the card's caption line (``MetricBase.get_caption``), if it has one.
+    _setCaption(card: HTMLElement | null | undefined, caption: unknown) {
+        const el = card?.querySelector<HTMLElement>(".metric-caption");
+        if (el) el.textContent = caption === null || caption === undefined ? "" : String(caption);
     }
 
     renderMetric(container: HTMLElement, data: any, vizType: VizType, contentId?: string) {
@@ -400,7 +437,7 @@ class BetterStatsManager {
         const card = btn.closest<HTMLElement>(".metric-container");
         const contentId = card?.dataset.contentId ?? metricName;
         const vizType = this.currentVizTypes[contentId] || this.defaultViz;
-        const url = ckan.url(`/better_stats/embed/${metricName}?viz=${encodeURIComponent(vizType)}`);
+        const url = withFilters(ckan.url(`/better_stats/embed/${metricName}?viz=${encodeURIComponent(vizType)}`), card);
         navigator.clipboard.writeText(url).then(() => {
             const icon = btn.querySelector("i") as HTMLElement | null;
             if (icon) {
@@ -411,9 +448,27 @@ class BetterStatsManager {
     }
 
     async _loadBatch(containers: HTMLElement[], refresh = false) {
+        // The batch serves each metric's default filters; a card filtered to
+        // something else is loaded on its own, with its filters.
+        const filtered = containers.filter((c) => hasActiveFilters(c));
+        const batched = containers.filter((c) => !filtered.includes(c));
+
+        for (const c of filtered) {
+            const contentId = c.dataset.contentId ?? c.dataset.metric!;
+            // Not awaited: these load side by side with the batch.
+            this.loadMetric(
+                c.dataset.metric!,
+                this.currentVizTypes[contentId] || this._toVizType(c.dataset.defaultViz),
+                refresh,
+                c,
+            );
+        }
+
+        if (!batched.length) return;
+
         // Deduplicate by metric name; track all containers per name
         const nameToContainers = new Map<string, HTMLElement[]>();
-        containers.forEach((c) => {
+        batched.forEach((c) => {
             const name = c.dataset.metric!;
             const bucket = nameToContainers.get(name) ?? [];
             bucket.push(c);
@@ -421,9 +476,11 @@ class BetterStatsManager {
         });
 
         const uniqueNames = [...nameToContainers.keys()];
+        // A card reloaded on its own meanwhile (e.g. filtered) keeps that load.
+        const startSeq = new Map(batched.map((c) => [c, this.loadSeq[c.dataset.contentId ?? c.dataset.metric!]]));
 
         if (refresh) {
-            containers.forEach((c) => {
+            batched.forEach((c) => {
                 const contentId = c.dataset.contentId ?? c.dataset.metric!;
                 const el = document.getElementById(`metric-${contentId}`);
                 if (el) el.innerHTML = this._skeletonHTML();
@@ -445,14 +502,16 @@ class BetterStatsManager {
                 for (const c of metricContainers) {
                     const contentId = c.dataset.contentId ?? metricName;
                     const el = document.getElementById(`metric-${contentId}`);
-                    if (!el) continue;
+                    if (!el || this.loadSeq[contentId] !== startSeq.get(c)) continue;
 
                     if (!data) {
+                        this._setCaption(c, null);
                         el.replaceChildren(this._errorEl(metricName, errorMsg || "Not available"));
                         continue;
                     }
 
                     el.innerHTML = "";
+                    this._setCaption(c, data.caption);
                     this.renderMetric(el, data, data.type, contentId);
                     this.currentVizTypes[contentId] = data.type;
                     this._updatePills(metricName, data.type, c);

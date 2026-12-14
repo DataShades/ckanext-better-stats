@@ -196,3 +196,63 @@
     transform: translate(-50%, -50%);
     color: #94a3b8;
 }
+
+// Subheader: caption on the left, filter dropdowns on the right
+.metric-subheader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.metric-caption {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.85rem;
+    color: #64748b;
+}
+
+.metric-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+
+    & + & {
+        margin-left: 0;
+    }
+}
+
+.metric-filter-label {
+    margin: 0;
+    font-size: 0.85rem;
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.metric-filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.65rem;
+    font-size: 0.85rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    white-space: nowrap;
+
+    &:hover {
+        border-color: #94a3b8;
+    }
+}
+
+.metric-filter-menu {
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.metric-filter-option--grouped {
+    padding-left: 1.75rem;
+}

@@ -308,3 +308,120 @@ class TestCustomVisualization:
         # Each entry carries the resolved label/icon (fallback for unregistered).
         assert all({"name", "label", "icon"} <= v.keys() for v in data["supported_visualizations"])
         assert data["default_visualization"] == "user_map"
+
+
+_PERIOD_FILTER = const.MetricFilter(
+    name="period",
+    label="Filter by",
+    default="",
+    options=[
+        const.FilterOption("", "All time"),
+        const.FilterOption("2026-q1", "Q1", group="2026"),
+        const.FilterOption("2026-q2", "Q2", group="2026"),
+        const.FilterOption("2025-q4", "Q4", group="2025"),
+    ],
+)
+
+
+class TestMetricFilter:
+    def test_option(self) -> None:
+        option = _PERIOD_FILTER.option("2026-q1")
+        assert option is not None
+        assert option.label == "Q1"
+        assert _PERIOD_FILTER.option("bogus") is None
+
+    def test_grouped_options_keep_order(self) -> None:
+        groups = [(group, [o.value for o in options]) for group, options in _PERIOD_FILTER.grouped_options()]
+        assert groups == [
+            ("", [""]),
+            ("2026", ["2026-q1", "2026-q2"]),
+            ("2025", ["2025-q4"]),
+        ]
+
+
+@pytest.mark.usefixtures("with_plugins", "clean_db")
+class TestMetricFilters:
+    @pytest.fixture
+    def filtered_metric(self, metric_factory: Any) -> MetricBase:
+        return metric_factory(class_attrs={"get_filters": lambda self: [_PERIOD_FILTER]})
+
+    def test_no_filters_by_default(self, metric_factory: Any) -> None:
+        metric = metric_factory()
+        metric.apply_filters({"filter.period": "x"})
+        assert metric.filters == []
+        assert metric.filter_values == {}
+        assert metric.to_dict()["filters"] == []
+
+    def test_apply_filters(self, filtered_metric: MetricBase) -> None:
+        filtered_metric.apply_filters({"filter.period": "2026-q2"})
+        assert filtered_metric.get_filter_value("period") == "2026-q2"
+        assert filtered_metric.selected_filters() == {"period": "2026-q2"}
+
+    def test_unknown_value_falls_back_to_default(self, filtered_metric: MetricBase) -> None:
+        filtered_metric.apply_filters({"filter.period": "bogus"})
+        assert filtered_metric.get_filter_value("period") == ""
+        assert filtered_metric.selected_filters() == {}
+
+    def test_missing_value_is_default(self, filtered_metric: MetricBase) -> None:
+        filtered_metric.apply_filters({})
+        assert filtered_metric.get_filter_value("period") == ""
+        assert filtered_metric.get_filter_value("missing") == ""
+
+    def test_default_keeps_plain_cache_key(self, filtered_metric: MetricBase) -> None:
+        filtered_metric.apply_filters({"filter.period": ""})
+        assert filtered_metric.cache_key == f"better_stats:global:metric:{filtered_metric.name}"
+
+    def test_selection_in_cache_key(self, filtered_metric: MetricBase) -> None:
+        filtered_metric.apply_filters({"filter.period": "2026-q2"})
+        assert filtered_metric.cache_key == f"better_stats:global:metric:{filtered_metric.name}:f:period=2026-q2"
+        assert filtered_metric.base_cache_key == f"better_stats:global:metric:{filtered_metric.name}"
+
+    def test_filters_computed_once(self, metric_factory: Any) -> None:
+        get_filters = mock.Mock(return_value=[_PERIOD_FILTER])
+        metric = metric_factory(class_attrs={"get_filters": lambda self: get_filters()})
+
+        metric.apply_filters({"filter.period": "2026-q1"})
+        _ = metric.cache_key, metric.filters, metric.to_dict()
+
+        get_filters.assert_called_once()
+
+    def test_refresh_cache_clears_filtered_entries(self, filtered_metric: MetricBase) -> None:
+        with mock.patch("ckanext.better_stats.metrics.base.cache") as mock_cache:
+            filtered_metric.refresh_cache()
+            mock_cache.cache_delete_pattern.assert_called_once_with(
+                f"better_stats:global:metric:{filtered_metric.name}:f:*"
+            )
+
+    def test_filters_in_to_dict(self, filtered_metric: MetricBase) -> None:
+        data = filtered_metric.to_dict()["filters"]
+        assert data[0]["name"] == "period"
+        assert data[0]["options"][1] == {"value": "2026-q1", "label": "Q1", "group": "2026"}
+
+
+@pytest.mark.usefixtures("with_plugins", "clean_db")
+class TestMetricCaption:
+    def test_no_caption_by_default(self, metric_factory: Any) -> None:
+        metric = metric_factory()
+        assert metric.has_caption() is False
+
+        with mock.patch("ckanext.better_stats.metrics.base.cache") as mock_cache:
+            assert metric.get_cached_caption() is None
+            mock_cache.cache_get.assert_not_called()
+
+    def test_caption_cached(self, metric_factory: Any) -> None:
+        metric = metric_factory(class_attrs={"get_caption": lambda self: "3 of 5 updated"})
+        assert metric.has_caption() is True
+
+        with mock.patch("ckanext.better_stats.metrics.base.cache") as mock_cache:
+            mock_cache.cache_get.return_value = None
+            assert metric.get_cached_caption() == "3 of 5 updated"
+            mock_cache.cache_set.assert_called_once_with(
+                f"{metric.cache_key}:caption", "3 of 5 updated", metric.cache_timeout
+            )
+
+    def test_refresh_cache_clears_caption(self, metric_factory: Any) -> None:
+        metric = metric_factory(class_attrs={"get_caption": lambda self: "3 of 5 updated"})
+
+        with mock.patch("ckanext.better_stats.metrics.base.cache") as mock_cache:
+            metric.refresh_cache()
+            mock_cache.cache_delete.assert_any_call(f"{metric.cache_key}:caption")

@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 from typing import Any
 from unittest import mock
 
@@ -42,13 +43,51 @@ class AdminMetric(MetricBase):
 
 class PlainStatMetric(StatMetric):
     def __init__(self) -> None:
-        super().__init__(name="plain_metric", title="Datasets followed", access_level="public")
+        super().__init__(name="plain_metric", title="Open datasets", access_level="public")
 
     def get_data(self) -> int:
         return 12
 
     def get_stat_data(self) -> dict[str, Any]:
-        return {"value": self.get_data(), "caption": "across 4 courses"}
+        return {"value": self.get_data(), "caption": "across 4 organizations"}
+
+
+class FilteredMetric(MetricBase):
+    """Table metric whose rows and caption follow a reporting-period filter."""
+
+    supported_visualizations = [const.VisualizationType.TABLE]
+    default_visualization = const.VisualizationType.TABLE
+    supported_export_formats = ["csv"]
+
+    def __init__(self) -> None:
+        super().__init__(name="filtered_metric", title="Filtered", access_level="public")
+
+    def get_filters(self) -> list[const.MetricFilter]:
+        return [
+            const.MetricFilter(
+                name="period",
+                label="Filter by",
+                options=[
+                    const.FilterOption("", "All time"),
+                    const.FilterOption("2026-q1", "Q1", group="2026"),
+                ],
+            ),
+        ]
+
+    def get_data(self) -> dict[str, Any]:
+        return {"period": self.get_filter_value("period") or "all"}
+
+    def get_caption(self) -> str:
+        return f"showing {self.get_data()['period']}"
+
+    def get_table_data(self) -> dict[str, Any]:
+        return {"headers": ["Period"], "rows": [[self.get_data()["period"]]]}
+
+
+@pytest.fixture
+def filtered_metric_only(fresh_registry: Any) -> Any:
+    MetricRegistry._loaded = True
+    MetricRegistry.register("filtered_metric", FilteredMetric)
 
 
 @pytest.fixture
@@ -250,7 +289,7 @@ class TestMetricFeatures:
         response = app.get("/better_stats/metric/plain_metric")
         body = json.loads(response.body)
         assert body["type"] == const.VisualizationType.STAT.value
-        assert body["data"] == {"value": 12, "caption": "across 4 courses"}
+        assert body["data"] == {"value": 12, "caption": "across 4 organizations"}
 
     def test_dashboard_hides_controls(self, app: Any, sysadmin: dict[str, Any], plain_metric_only: Any) -> None:
         response = app.get("/better_stats/dashboard", headers={"Authorization": sysadmin["token"]})
@@ -476,3 +515,84 @@ class TestSettingsEndpoints:
         cfg = MetricConfig.for_metric("public_metric")
         assert cfg is not None
         assert cfg.order == 50
+
+
+@pytest.mark.usefixtures("with_plugins", "clean_db", "clean_redis")
+class TestMetricFiltersEndpoints:
+    def test_default_filter(self, app: Any, filtered_metric_only: Any) -> None:
+        body = json.loads(app.get("/better_stats/metric/filtered_metric").body)
+        assert body["data"]["rows"] == [["all"]]
+        assert body["caption"] == "showing all"
+        assert body["filters"] == {"period": ""}
+
+    def test_selected_filter(self, app: Any, filtered_metric_only: Any) -> None:
+        response = app.get("/better_stats/metric/filtered_metric", query_string={"filter.period": "2026-q1"})
+        body = json.loads(response.body)
+        assert body["data"]["rows"] == [["2026-q1"]]
+        assert body["caption"] == "showing 2026-q1"
+        assert body["filters"] == {"period": "2026-q1"}
+
+    def test_unknown_filter_value_falls_back(self, app: Any, filtered_metric_only: Any) -> None:
+        response = app.get("/better_stats/metric/filtered_metric", query_string={"filter.period": "bogus"})
+        assert json.loads(response.body)["data"]["rows"] == [["all"]]
+
+    def test_selections_cached_apart(self, app: Any, filtered_metric_only: Any) -> None:
+        app.get("/better_stats/metric/filtered_metric", query_string={"filter.period": "2026-q1"})
+        body = json.loads(app.get("/better_stats/metric/filtered_metric").body)
+        assert body["data"]["rows"] == [["all"]]
+
+    def test_batch_serves_defaults(self, app: Any, filtered_metric_only: Any) -> None:
+        body = json.loads(app.get("/better_stats/metrics?names=filtered_metric").body)
+        assert body["metrics"]["filtered_metric"]["caption"] == "showing all"
+
+    def test_export_follows_filter(self, app: Any, filtered_metric_only: Any) -> None:
+        response = app.get(
+            "/better_stats/export/filtered_metric", query_string={"format": "csv", "filter.period": "2026-q1"}
+        )
+        assert "2026-q1" in response.body
+
+    def test_metric_without_caption(self, app: Any, public_metric_only: Any) -> None:
+        body = json.loads(app.get("/better_stats/metric/public_metric").body)
+        assert body["caption"] is None
+        assert body["filters"] == {}
+
+    def test_dashboard_renders_filter(self, app: Any, sysadmin: dict[str, Any], filtered_metric_only: Any) -> None:
+        body = app.get("/better_stats/dashboard", headers={"Authorization": sysadmin["token"]}).body
+        assert 'class="metric-subheader"' in body
+        assert 'data-filter="period"' in body
+        assert 'metric-filter-group">2026</h6>' in body
+        assert 'data-value="2026-q1"' in body
+
+    def test_dashboard_no_subheader_without_filters(
+        self, app: Any, sysadmin: dict[str, Any], public_metric_only: Any
+    ) -> None:
+        body = app.get("/better_stats/dashboard", headers={"Authorization": sysadmin["token"]}).body
+        assert "metric-subheader" not in body
+
+    def test_embed_preselects_filter(self, app: Any, filtered_metric_only: Any) -> None:
+        body = app.get("/better_stats/embed/filtered_metric", query_string={"filter.period": "2026-q1"}).body
+        assert re.search(r'data-filter="period"\s+data-value="2026-q1"', body)
+
+
+@pytest.mark.usefixtures("with_plugins", "clean_db", "clean_index", "clean_redis")
+class TestPermissionDependentCache:
+    @pytest.mark.parametrize(
+        "metric_name", ["resources_by_format", "top_tags", "datasets_without_resources", "stale_datasets"]
+    )
+    def test_search_metrics_cached_per_user(self, metric_name: str) -> None:
+        metric = MetricRegistry.get_metric(metric_name)
+        assert metric is not None
+        assert metric.scope is const.MetricScope.USER
+
+    def test_private_tags_not_served_to_others(
+        self, app: Any, sysadmin: dict[str, Any], organization: dict[str, Any], dataset_factory: Any
+    ) -> None:
+        dataset_factory(owner_org=organization["id"], private=True, tags=[{"name": "secret"}])
+        dataset_factory(owner_org=organization["id"], tags=[{"name": "public"}])
+
+        def tags(**kwargs: Any) -> set[str]:
+            body = json.loads(app.get("/better_stats/metric/top_tags", query_string={"type": "table"}, **kwargs).body)
+            return {row[0]["text"] for row in body["data"]["rows"]}
+
+        assert tags(headers={"Authorization": sysadmin["token"]}) == {"secret", "public"}
+        assert tags() == {"public"}

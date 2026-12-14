@@ -15,7 +15,6 @@ def better_stats_update_metric(
     is_positive_integer: types.Validator,
     one_of: types.ValidatorFactory,
 ) -> types.Schema:
-
     return {
         "metric_name": [not_missing, not_empty, unicode_safe],
         "enabled": [ignore_missing, boolean_validator],

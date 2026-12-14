@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-14
+
+### Added
+
+- Metric filters: dropdowns on the metric card that narrow the data, declared
+  by `MetricBase.get_filters()` as `const.MetricFilter` items with
+  `const.FilterOption` choices (optionally grouped under a heading). The
+  selection is sent as `filter.<name>` query arguments to the data, export
+  and embed endpoints, read back with `MetricBase.get_filter_value()`, and
+  cached under its own key. The batch endpoint serves the defaults; filtered
+  cards load on their own.
+- Metric caption: `MetricBase.get_caption()` returns a short line shown under
+  the card title (e.g. a total for the selected filters). It is cached with
+  the data and returned as `caption` by the data and batch endpoints.
+- `dataset_creation_history` metric: a `period` filter (all time, the default,
+  or the last 30 days, 90 days or 12 months) and a caption with the number of
+  datasets created in the period.
+- `resources_by_format`, `top_tags` and `datasets_without_resources` metrics:
+  an `organization` filter (all organizations by default). Resources by
+  format gets a caption with the number of formats, datasets without
+  resources one with "N of M datasets".
+- `stale_datasets` metric: a `not_updated_in` filter (6 months, 1 year by
+  default, or 2 years) and an "N of M datasets" caption.
+
+### Fixed
+
+- `resources_by_format`, `top_tags`, `datasets_without_resources` and
+  `stale_datasets` were cached once for the whole site although their search
+  results depend on the user's dataset permissions, so the first user's
+  results (private datasets included) were served to everyone. They are now
+  cached per user (`MetricScope.USER`).
+
+### Changed
+
+- The bundled ECharts (6.0.0) is now built from
+  `assets/vendor-src/echarts.js` with `npm run echarts-build`, and adds the
+  radar chart. The previous online-builder bundle had no radar series, so a
+  radar chart rendered as an empty card.
+
 ## [2.1.0] - 2026-12-14
 
 ### Added
@@ -76,7 +115,8 @@ Released as git tag `v1.0.0`.
 
 Earlier releases (`v0.3.0`–`v0.9.1`) are recorded as git tags only.
 
-[Unreleased]: https://github.com/DataShades/ckanext-better-stats/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/DataShades/ckanext-better-stats/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/DataShades/ckanext-better-stats/compare/v2.2.1...v2.3.0
 [2.1.0]: https://github.com/DataShades/ckanext-better-stats/compare/v2.0.1...v2.1.0
 [2.0.0]: https://github.com/DataShades/ckanext-better-stats/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/DataShades/ckanext-better-stats/compare/v1.0.0...v1.1.0

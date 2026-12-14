@@ -60,11 +60,11 @@ class MyMetric(MetricBase):
 ```python
 from ckanext.better_stats.metrics.base import StatMetric
 
-class DatasetsFollowedMetric(StatMetric):
+class OpenDatasetsMetric(StatMetric):
     icon = "fa-solid fa-bookmark"
 
     def __init__(self) -> None:
-        super().__init__(name="datasets_followed", title=tk._("Datasets followed"))
+        super().__init__(name="open_datasets", title=tk._("Open datasets"))
 
     def get_data(self) -> int:
         return 12
@@ -72,13 +72,51 @@ class DatasetsFollowedMetric(StatMetric):
     def get_stat_data(self) -> dict:
         return {
             "value": self.get_data(),
-            "caption": tk._("across 4 courses"),
+            "caption": tk._("across 4 organizations"),
             # optional, rendered next to the value, e.g. a rating
             # "secondary": {"value": 4.4, "suffix": "/ 5", "icon": "fa-solid fa-star"},
         }
 ```
 
 To bring a control back, widen `features`, e.g. `features = frozenset({const.MetricFeature.REFRESH})`.
+
+### Filters and Caption
+
+A metric can narrow its data with dropdowns on the card. Return them from `get_filters()` (options may depend on the current user, the list is built once per request) and read the selection back with `get_filter_value()`:
+
+```python
+from ckanext.better_stats import const
+
+class UpdatedDatasetsMetric(MetricBase):
+    def get_filters(self) -> list[const.MetricFilter]:
+        return [
+            const.MetricFilter(
+                name="period",
+                label=tk._("Filter by"),
+                default="",
+                options=[
+                    const.FilterOption("", tk._("All time")),
+                    # options sharing a group are listed under its heading
+                    const.FilterOption("2026-q1", tk._("Q1"), group="2026"),
+                    const.FilterOption("2026-q2", tk._("Q2"), group="2026"),
+                ],
+            ),
+        ]
+
+    def get_data(self) -> dict:
+        period = self.get_filter_value("period")  # "" for "All time"
+        ...
+
+    def get_caption(self) -> str:
+        # a short line under the title, cached with the data
+        return tk._("42 of 120 datasets updated")
+```
+
+The selection is sent as `filter.<name>=<value>` query arguments to the data, export and embed endpoints (so exports, copied links, embeds and the expanded view all follow it). A value that is not among the options falls back to the default. Every selection other than the defaults is cached under its own key, `<cache key>:f:<name>=<value>`. The batch request that loads the dashboard serves the defaults, and a card that is filtered to something else is loaded on its own.
+
+`get_caption()` returns a short line shown next to the filters, e.g. a total for the selection; the API returns it as `caption`.
+
+Built-in examples are in the [dataset metrics](dataset.md): Dataset Creation History (a `period` filter), Stale Datasets (`not_updated_in`), and Resources by Format, Top Tags and Datasets Without Resources (an `organization` filter built by `dataset_metrics.organization_filter()`).
 
 ### Layout and Variant
 

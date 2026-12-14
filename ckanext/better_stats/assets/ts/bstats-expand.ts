@@ -1,4 +1,5 @@
 import { VIZ } from "./bstats-types";
+import { withFilters } from "./bstats-metric-filters";
 
 ckan.module("bstats-expand", function ($: any) {
     return {
@@ -9,6 +10,7 @@ ckan.module("bstats-expand", function ($: any) {
             this._fullscreenChart = null;
             this._pendingFullscreen = null;
             this._pendingFullscreenContentId = null;
+            this._pendingFullscreenCard = null;
 
             if (!this.manager) {
                 ckan.pubsub.subscribe("bstats:manager-ready", (manager: any) => {
@@ -23,6 +25,7 @@ ckan.module("bstats-expand", function ($: any) {
                 if (trigger) {
                     this._pendingFullscreen = trigger.dataset.metric!;
                     const card = trigger.closest<HTMLElement>(".metric-container");
+                    this._pendingFullscreenCard = card;
                     this._pendingFullscreenContentId = card?.dataset.contentId ?? trigger.dataset.metric!;
                 }
 
@@ -51,7 +54,9 @@ ckan.module("bstats-expand", function ($: any) {
             const vizType = this.manager.currentVizTypes[contentId] || this.manager.defaultViz;
 
             try {
-                const resp = await fetch(ckan.url(`/better_stats/metric/${metricName}?type=${vizType}`));
+                const resp = await fetch(
+                    withFilters(ckan.url(`/better_stats/metric/${metricName}?type=${vizType}`), this._pendingFullscreenCard),
+                );
                 const data = await resp.json();
                 if (data.error) throw new Error(data.error);
 
@@ -77,6 +82,7 @@ ckan.module("bstats-expand", function ($: any) {
             if (contentEl) contentEl.innerHTML = "";
             this._pendingFullscreen = null;
             this._pendingFullscreenContentId = null;
+            this._pendingFullscreenCard = null;
         },
     };
 });

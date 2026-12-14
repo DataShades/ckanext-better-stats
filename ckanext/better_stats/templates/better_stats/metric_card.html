@@ -104,6 +104,47 @@
             {% endif %}
         </div>
 
+        {# ── Caption (filled in with the data) | filter dropdowns ── #}
+        {% set filters = metric.filters %}
+        {% if filters or metric.has_caption() %}
+        <div class="metric-subheader">
+            <span class="metric-caption" data-metric="{{ metric.name }}"></span>
+
+            {% for metric_filter in filters %}
+                {% set selected = metric.get_filter_value(metric_filter.name) %}
+                {% set selected_option = metric_filter.option(selected) %}
+                {% set toggle_id = "metric-filter-" ~ content_id ~ "-" ~ metric_filter.name %}
+                <div class="metric-filter dropdown"
+                     data-filter="{{ metric_filter.name }}"
+                     data-value="{{ selected }}"
+                     data-default="{{ metric_filter.default }}">
+                    <label class="metric-filter-label" for="{{ toggle_id }}">{{ metric_filter.label }}</label>
+                    <button class="metric-filter-toggle dropdown-toggle" type="button" id="{{ toggle_id }}"
+                            data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="metric-filter-current">{{ selected_option.label if selected_option else "" }}</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end metric-filter-menu" aria-labelledby="{{ toggle_id }}">
+                        {% for group, options in metric_filter.grouped_options() %}
+                            {% if group %}
+                                <li><h6 class="dropdown-header metric-filter-group">{{ group }}</h6></li>
+                            {% endif %}
+                            {% for option in options %}
+                                <li>
+                                    <button type="button"
+                                            class="dropdown-item metric-filter-option{% if group %} metric-filter-option--grouped{% endif %}{% if option.value == selected %} active{% endif %}"
+                                            data-value="{{ option.value }}"
+                                            {% if option.value == selected %}aria-current="true"{% endif %}>
+                                        {{ option.label }}
+                                    </button>
+                                </li>
+                            {% endfor %}
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
         {# ── Pill-style viz switcher (only when >1 option) ── #}
         {% set visualizations = metric.get_visualizations() %}
         {% if metric.has_feature("viz_switcher") and visualizations | length > 1 %}

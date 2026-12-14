@@ -117,18 +117,29 @@ def get_metrics_batch() -> Response:
             errors[name] = str(exc)
             continue
 
-        results[name] = {
-            "name": metric.name,
-            "title": metric.title,
-            "description": metric.description,
-            "data": data,
-            "type": viz_type,
-            "supported_visualizations": [v.name for v in metric.get_visualizations()],
-            "default_visualization": metric.default_visualization_id,
-            "supported_export_formats": list(metric.supported_export_formats),
-        }
+        results[name] = _metric_payload(metric, viz_type, data)
 
     return jsonify({"metrics": results, "errors": errors})
+
+
+def _metric_payload(metric: MetricBase, viz_type: str, data: Any) -> dict[str, Any]:
+    """Return the JSON payload of a metric's visualization data.
+
+    ``caption`` is the metric's caption (``None`` without one) and ``filters``
+    the selected value of each of its filters.
+    """
+    return {
+        "name": metric.name,
+        "title": metric.title,
+        "description": metric.description,
+        "caption": metric.get_cached_caption(),
+        "filters": {f.name: metric.get_filter_value(f.name) for f in metric.filters},
+        "data": data,
+        "type": viz_type,
+        "supported_visualizations": [v.name for v in metric.get_visualizations()],
+        "default_visualization": metric.default_visualization_id,
+        "supported_export_formats": list(metric.supported_export_formats),
+    }
 
 
 def get_metric_data(metric_name: str) -> Response:
@@ -140,6 +151,8 @@ def get_metric_data(metric_name: str) -> Response:
 
     if not _can_read_metric(metric):
         return make_response(jsonify({"error": tk._("Access denied")}), 403)
+
+    metric.apply_filters(tk.request.args)
 
     requested = tk.request.args.get("type", metric.default_visualization_id)
     refresh = tk.asbool(tk.request.args.get("refresh", False))
@@ -157,18 +170,7 @@ def get_metric_data(metric_name: str) -> Response:
     except ValueError as e:
         return make_response(jsonify({"error": str(e)}), 500)
 
-    return jsonify(
-        {
-            "name": metric.name,
-            "title": metric.title,
-            "description": metric.description,
-            "data": data,
-            "type": viz_type,
-            "supported_visualizations": [v.name for v in metric.get_visualizations()],
-            "default_visualization": metric.default_visualization_id,
-            "supported_export_formats": list(metric.supported_export_formats),
-        }
-    )
+    return jsonify(_metric_payload(metric, viz_type, data))
 
 
 def embed_metric(metric_name: str) -> Response:
@@ -186,6 +188,8 @@ def embed_metric(metric_name: str) -> Response:
     #     tk.abort(403, tk._("Access denied"))
 
     viz_type = tk.request.args.get("viz", metric.default_visualization_id)
+    # Preselect the card's filters; the page loads the data with the same values.
+    metric.apply_filters(tk.request.args)
 
     resp = make_response(
         tk.render(
@@ -229,6 +233,8 @@ def export_metric(metric_name: str) -> Response:
 
     if format_type not in metric.supported_export_formats:
         return make_response(jsonify({"error": tk._("Unsupported format")}), 400)
+
+    metric.apply_filters(tk.request.args)
 
     return MetricExporter(
         metric, f"{metric_name}_{datetime.now(timezone.utc).strftime('%Y-%m-%d')}", format_type

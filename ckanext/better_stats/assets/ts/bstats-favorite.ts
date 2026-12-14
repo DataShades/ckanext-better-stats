@@ -18,7 +18,7 @@ ckan.module("bstats-favorite", function ($: any) {
             }
 
             // Favorite toggle
-            this.container.addEventListener("click", (e) => {
+            this.container.addEventListener("click", (e: Event) => {
                 const btn = (e.target as Element).closest(".favorite-btn") as HTMLElement | null;
                 if (btn && this.manager) this._toggleFavorite(btn.dataset.metric!, btn);
             });

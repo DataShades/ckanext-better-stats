@@ -36,8 +36,18 @@ def define_env(env: object) -> None:
         markdown += f"| **Default Visualization** | `{default_viz}` |\n"
         markdown += f"| **Supported Visualizations** | {', '.join(f'`{v}`' for v in supported_viz)} |\n"
         markdown += (
-            f"| **Supported Export Formats** | {', '.join(f'`{v}`' for v in metric.supported_export_formats)} |\n\n"
+            f"| **Supported Export Formats** | {', '.join(f'`{v}`' for v in metric.supported_export_formats)} |\n"
         )
+        try:
+            filters = metric.filters
+        except Exception:  # noqa: BLE001
+            # Options read from the database (e.g. organizations) are not available here.
+            filters = []
+
+        for metric_filter in filters:
+            options = ", ".join(option.label for option in metric_filter.options)
+            markdown += f"| **Filter: {metric_filter.label}** | `{metric_filter.name}`: {options} |\n"
+        markdown += "\n"
         markdown += "---\n\n"
 
         return markdown

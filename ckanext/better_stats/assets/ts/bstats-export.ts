@@ -1,4 +1,5 @@
-declare const ckan: any;
+import { withFilters } from "./bstats-metric-filters";
+
 declare const snapdom: any;
 
 ckan.module("bstats-export", function ($: any) {
@@ -7,17 +8,17 @@ ckan.module("bstats-export", function ($: any) {
             $.proxyAll(this, /_/);
 
             // Export CSV / JSON
-            this.el[0].addEventListener("click", (e) => {
+            this.el[0].addEventListener("click", (e: Event) => {
                 const btn = (e.target as Element).closest(".export-btn") as HTMLElement | null;
                 if (btn) {
                     e.preventDefault();
                     ckan.pubsub.publish("bstats:export", btn.dataset.metric!, btn.dataset.format!);
-                    this._onExport(btn.dataset.metric!, btn.dataset.format!);
+                    this._onExport(btn.dataset.metric!, btn.dataset.format!, btn.closest(".metric-container"));
                 }
             });
 
             // Export PNG
-            this.el[0].addEventListener("click", (e) => {
+            this.el[0].addEventListener("click", (e: Event) => {
                 const btn = (e.target as Element).closest(".export-image-btn") as HTMLElement | null;
                 if (btn) {
                     e.preventDefault();
@@ -28,8 +29,8 @@ ckan.module("bstats-export", function ($: any) {
             });
         },
 
-        _onExport(metricName: string, format: string) {
-            window.open(ckan.url(`/better_stats/export/${metricName}?format=${format}`), "_blank");
+        _onExport(metricName: string, format: string, card?: Element | null) {
+            window.open(withFilters(ckan.url(`/better_stats/export/${metricName}?format=${format}`), card), "_blank");
         },
 
         async _onExportImage(metricName: string, contentId: string) {
