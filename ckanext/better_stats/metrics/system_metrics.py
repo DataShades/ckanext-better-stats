@@ -13,12 +13,12 @@ from ckanext.better_stats.metrics.base import MetricBase
 class MemoryMetric(MetricBase):
     """System RAM usage (total, used, and free)."""
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.PROGRESS,
         const.VisualizationType.CHART,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.PROGRESS
+    default_visualization = const.VisualizationType.PROGRESS
     icon: ClassVar[str] = "fa-solid fa-memory"
     group: ClassVar[const.MetricGroup] = const.OVERVIEW_GROUP
 
@@ -84,12 +84,12 @@ class MemoryMetric(MetricBase):
 class CPUMetric(MetricBase):
     """Current CPU usage as a percentage (total and per-core)."""
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.PROGRESS,
         const.VisualizationType.CHART,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.PROGRESS
+    default_visualization = const.VisualizationType.PROGRESS
     icon: ClassVar[str] = "fa-solid fa-microchip"
     group: ClassVar[const.MetricGroup] = const.OVERVIEW_GROUP
 
@@ -148,12 +148,12 @@ class CPUMetric(MetricBase):
 class DiskUsageMetric(MetricBase):
     """Disk usage broken down by partition."""
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.PROGRESS,
         const.VisualizationType.CHART,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.PROGRESS
+    default_visualization = const.VisualizationType.PROGRESS
     icon: ClassVar[str] = "fa-solid fa-hard-drive"
     group: ClassVar[const.MetricGroup] = const.OVERVIEW_GROUP
 

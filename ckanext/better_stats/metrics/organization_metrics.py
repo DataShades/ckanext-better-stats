@@ -17,10 +17,10 @@ class OrganizationHierarchyMetric(MetricBase):
     This metric is only available if `ckanext-hierarchy` is installed and enabled.
     """
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.CHART,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.CHART
+    default_visualization = const.VisualizationType.CHART
     icon: ClassVar[str] = "fa-solid fa-sitemap"
     supported_export_formats: ClassVar[list[str]] = ["image"]
     group: ClassVar[const.MetricGroup] = const.ORGANIZATIONS_GROUP
@@ -119,12 +119,12 @@ class OrganizationHierarchyMetric(MetricBase):
 class OrganizationCountMetric(MetricBase):
     """Total number of active organizations with a monthly creation trend."""
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.CARD,
         const.VisualizationType.CHART,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.CARD
+    default_visualization = const.VisualizationType.CARD
     icon: ClassVar[str] = "fa-solid fa-sitemap"
     group: ClassVar[const.MetricGroup] = const.ORGANIZATIONS_GROUP
 
@@ -198,11 +198,11 @@ class OrganizationCountMetric(MetricBase):
 class OrganizationMembershipMetric(MetricBase):
     """Number of members per organization, revealing engagement and staffing levels."""
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.CHART,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.CHART
+    default_visualization = const.VisualizationType.CHART
     icon: ClassVar[str] = "fa-solid fa-user-group"
     group: ClassVar[const.MetricGroup] = const.ORGANIZATIONS_GROUP
 
@@ -292,10 +292,10 @@ class OrganizationMembershipMetric(MetricBase):
 class OrganizationOverviewMetric(MetricBase):
     """Leaderboard showing datasets, resources and members for every organization."""
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.TABLE
+    default_visualization = const.VisualizationType.TABLE
     icon: ClassVar[str] = "fa-solid fa-table-list"
     group: ClassVar[const.MetricGroup] = const.ORGANIZATIONS_GROUP
 
@@ -411,11 +411,11 @@ class OrganizationOverviewMetric(MetricBase):
 class InactiveOrganizationsMetric(MetricBase):
     """Organizations that have no active datasets — useful for spotting unused entries."""
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.CARD,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.TABLE
+    default_visualization = const.VisualizationType.TABLE
     icon: ClassVar[str] = "fa-solid fa-building-circle-xmark"
     group: ClassVar[const.MetricGroup] = const.ORGANIZATIONS_GROUP
 
@@ -478,11 +478,11 @@ class InactiveOrganizationsMetric(MetricBase):
 class OrganizationSizesMetric(MetricBase):
     """Treemap of organizations showing their size by number of datasets."""
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.CHART,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.CHART
+    default_visualization = const.VisualizationType.CHART
     icon: ClassVar[str] = "fa-solid fa-cubes"
     group: ClassVar[const.MetricGroup] = const.ORGANIZATIONS_GROUP
 

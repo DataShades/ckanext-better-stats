@@ -14,12 +14,12 @@ from ckanext.better_stats.metrics.base import MetricBase
 class UserCountMetric(MetricBase):
     """Total registered users with a month-by-month registration trend."""
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.CARD,
         const.VisualizationType.CHART,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.CARD
+    default_visualization = const.VisualizationType.CARD
     icon: ClassVar[str] = "fa-solid fa-users"
     group: ClassVar[const.MetricGroup] = const.OVERVIEW_GROUP
 
@@ -77,11 +77,11 @@ class UserCountMetric(MetricBase):
 class DatasetCompletenessMetric(MetricBase):
     """Percentage of datasets that have a description, at least one tag, and at least one resource."""
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.PROGRESS,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.PROGRESS
+    default_visualization = const.VisualizationType.PROGRESS
     icon: ClassVar[str] = "fa-solid fa-circle-check"
     group: ClassVar[const.MetricGroup] = const.OVERVIEW_GROUP
 

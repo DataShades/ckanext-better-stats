@@ -100,11 +100,11 @@ class DatasetCountMetric(MetricBase):
     A single numeric value — only card and table visualizations are meaningful.
     """
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.CARD,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.TABLE
+    default_visualization = const.VisualizationType.TABLE
     icon: ClassVar[str] = "fa-solid fa-database"
     supported_export_formats = ["csv", "xlsx"]
     scope: ClassVar[const.MetricScope] = const.MetricScope.USER
@@ -135,11 +135,11 @@ class DatasetCountMetric(MetricBase):
 class DatasetsByOrganizationMetric(MetricBase):
     """Distribution of datasets across organisations."""
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.CHART,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.CHART
+    default_visualization = const.VisualizationType.CHART
     icon: ClassVar[str] = "fa-solid fa-building"
     scope: ClassVar[const.MetricScope] = const.MetricScope.USER
     group: ClassVar[const.MetricGroup] = const.DATASETS_GROUP
@@ -208,11 +208,11 @@ class DatasetCreationHistoryMetric(MetricBase):
     the datasets created in the selected period.
     """
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.CHART,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.CHART
+    default_visualization = const.VisualizationType.CHART
     icon: ClassVar[str] = "fa-solid fa-calendar-days"
     scope: ClassVar[const.MetricScope] = const.MetricScope.USER
     group: ClassVar[const.MetricGroup] = const.DATASETS_GROUP
@@ -335,11 +335,11 @@ class ResourcesByFormatMetric(MetricBase):
     caption gives the number of formats.
     """
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.CHART,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.CHART
+    default_visualization = const.VisualizationType.CHART
     icon: ClassVar[str] = "fa-solid fa-file-code"
     # Search results follow the current user's dataset permissions, so each
     # user gets their own cache entry.
@@ -430,11 +430,11 @@ class TopTagsMetric(MetricBase):
     The ``organization`` filter narrows it to one organization's datasets.
     """
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.CHART,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.CHART
+    default_visualization = const.VisualizationType.CHART
     icon: ClassVar[str] = "fa-solid fa-tags"
     # Search results follow the current user's dataset permissions, so each
     # user gets their own cache entry.
@@ -504,11 +504,11 @@ class DatasetsWithoutResourcesMetric(MetricBase):
     the caption compares the count with all of its datasets.
     """
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.CARD,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.TABLE
+    default_visualization = const.VisualizationType.TABLE
     icon: ClassVar[str] = "fa-solid fa-file-circle-xmark"
     # Search results follow the current user's dataset permissions, so each
     # user gets their own cache entry.
@@ -585,11 +585,11 @@ class StaleDatasetsMetric(MetricBase):
     default) or 2 years. The caption compares the count with all datasets.
     """
 
-    supported_visualizations: ClassVar[list[const.VisualizationType]] = [
+    supported_visualizations = [
         const.VisualizationType.CARD,
         const.VisualizationType.TABLE,
     ]
-    default_visualization: ClassVar[const.VisualizationType] = const.VisualizationType.TABLE
+    default_visualization = const.VisualizationType.TABLE
     icon: ClassVar[str] = "fa-solid fa-hourglass-end"
     # Search results follow the current user's dataset permissions, so each
     # user gets their own cache entry.
