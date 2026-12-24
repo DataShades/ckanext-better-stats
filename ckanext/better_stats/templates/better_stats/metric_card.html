@@ -30,7 +30,7 @@
         {# ── Header: icon + title | actions dropdown ── #}
         <div class="metric-header">
             <span class="metric-title-group"{% if metric.description %} title="{{ metric.description }}" data-bs-toggle="tooltip" data-bs-placement="right"{% endif %}>
-                <i class="{{ metric.icon }}"></i>
+                {% if metric.icon %}<i class="{{ metric.icon }}"></i>{% endif %}
                 <span class="metric-title">{{ metric.title }}</span>
                 {% if metric.description %}
                     {% include "better_stats/svg/info.svg" %}

@@ -368,8 +368,8 @@ class BetterStatsManager {
         container.appendChild(div);
     }
 
-    // Plain stat tile: big value, optional secondary value and caption. The
-    // icon and title are already in the card header.
+    // Plain stat tile: big value, optional secondary value, caption and trend.
+    // The icon and title are already in the card header.
     renderStat(container: HTMLElement, data: any) {
         const stat = data.data;
         if (!stat || stat.value === null || stat.value === undefined) {
@@ -404,11 +404,44 @@ class BetterStatsManager {
         }
         wrapper.appendChild(row);
 
-        if (stat.caption) {
-            wrapper.appendChild(this._el("div", {
-                className: "metric-stat-caption",
-                textContent: String(stat.caption),
-            }));
+        const hasCaption = Boolean(stat.caption);
+        const trend = stat.trend;
+        const hasTrend = Boolean(trend && trend.text);
+
+        if (hasCaption || hasTrend) {
+            const caption = this._el("div", { className: "metric-stat-caption" });
+
+            if (hasCaption) {
+                caption.appendChild(this._el("span", {
+                    className: "metric-stat-caption-text",
+                    textContent: String(stat.caption),
+                }));
+            }
+
+            if (hasCaption && hasTrend) {
+                const sep = this._el("span", { className: "metric-stat-sep", textContent: "·" });
+                sep.setAttribute("aria-hidden", "true");
+                caption.appendChild(sep);
+            }
+
+            if (hasTrend) {
+                const dir =
+                    trend.direction === "up" || trend.direction === "down" || trend.direction === "flat"
+                        ? trend.direction
+                        : "flat";
+                const trendEl = this._el("span", {
+                    className: `metric-stat-trend metric-stat-trend--${dir}`,
+                });
+                if (trend.icon) {
+                    const icon = this._el("i", { className: String(trend.icon) });
+                    icon.setAttribute("aria-hidden", "true");
+                    trendEl.appendChild(icon);
+                }
+                trendEl.appendChild(this._el("span", { textContent: String(trend.text) }));
+                caption.appendChild(trendEl);
+            }
+
+            wrapper.appendChild(caption);
         }
         container.appendChild(wrapper);
     }
