@@ -272,11 +272,15 @@ class MetricBase(ABC):
     def get_stat_data(self) -> dict[str, Any] | None:
         """Return stat-tile data, or ``None`` if unsupported.
 
-        Return ``{"value": ..., "caption": str, "secondary": {...}}`` where
-        ``caption`` and ``secondary`` are optional.  ``secondary`` renders next
-        to the main value as ``{"value": ..., "suffix": str, "icon": str}``
-        (e.g. a ``4.4 / 5`` rating with a star icon), all keys but ``value``
-        optional.  The tile's icon and title come from the metric itself.
+        Return ``{"value": ..., "caption": str, "secondary": {...}, "trend": {...}}``
+        where ``caption``, ``secondary`` and ``trend`` are optional.
+        ``secondary`` renders next to the main value as
+        ``{"value": ..., "suffix": str, "icon": str}`` (e.g. a ``4.4 / 5``
+        rating with a star icon), all keys but ``value`` optional.  ``trend``
+        renders in the caption row (after ``·`` when ``caption`` is also set)
+        as ``{"direction": "up" | "down" | "flat", "text": str, "icon": str}``
+        where ``direction`` (defaults to ``"flat"``) and ``icon`` are optional.
+        The tile's icon and title come from the metric itself.
         """
         return None
 

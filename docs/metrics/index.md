@@ -75,6 +75,8 @@ class OpenDatasetsMetric(StatMetric):
             "caption": tk._("across 4 organizations"),
             # optional, rendered next to the value, e.g. a rating
             # "secondary": {"value": 4.4, "suffix": "/ 5", "icon": "fa-solid fa-star"},
+            # optional, rendered in the caption row (direction: "up" | "down" | "flat")
+            # "trend": {"direction": "up", "text": "+ 12% last month", "icon": "fa-solid fa-arrow-trend-up"},
         }
 ```
 
