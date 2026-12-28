@@ -291,6 +291,27 @@ class TestMetricFeatures:
         assert body["type"] == const.VisualizationType.STAT.value
         assert body["data"] == {"value": 12, "caption": "across 4 organizations"}
 
+    @pytest.mark.usefixtures("clean_redis")
+    def test_stat_data_with_trend_served(self, app: Any, plain_metric_only: Any) -> None:
+        payload = {
+            "value": "1,041",
+            "secondary": {"value": "/ 1284", "suffix": "total"},
+            "caption": "81% active",
+            "trend": {"direction": "up", "text": "+ 12% last month", "icon": "fa-solid fa-arrow-trend-up"},
+        }
+        with mock.patch.object(PlainStatMetric, "get_stat_data", return_value=payload):
+            response = app.get("/better_stats/metric/plain_metric", query_string={"refresh": "true"})
+        assert json.loads(response.body)["data"] == payload
+
+    def test_dashboard_omits_title_icon_when_empty(
+        self, app: Any, sysadmin: dict[str, Any], plain_metric_only: Any
+    ) -> None:
+        with mock.patch.object(PlainStatMetric, "icon", ""):
+            body = app.get("/better_stats/dashboard", headers={"Authorization": sysadmin["token"]}).body
+        match = re.search(r'<span class="metric-title-group"[^>]*>(.*?)</span>\s*</div>', body, re.DOTALL)
+        assert match is not None
+        assert "<i " not in match.group(1)
+
     def test_dashboard_hides_controls(self, app: Any, sysadmin: dict[str, Any], plain_metric_only: Any) -> None:
         response = app.get("/better_stats/dashboard", headers={"Authorization": sysadmin["token"]})
         assert 'data-metric="plain_metric"' in response.body

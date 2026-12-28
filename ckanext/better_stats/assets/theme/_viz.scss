@@ -194,7 +194,30 @@
   }
 
   .metric-stat-caption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
     font-size: 0.875rem;
+  }
+
+  .metric-stat-trend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-weight: 500;
+
+    &--up {
+      color: #198754;
+    }
+
+    &--down {
+      color: #dc3545;
+    }
+
+    &--flat {
+      color: #64748b;
+    }
   }
 }
 

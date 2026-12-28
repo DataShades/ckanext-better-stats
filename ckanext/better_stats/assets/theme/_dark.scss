@@ -32,6 +32,20 @@
     color: #94a3b8;
   }
 
+  .metric-stat {
+    .metric-stat-trend--up {
+      color: #4ade80;
+    }
+
+    .metric-stat-trend--down {
+      color: #f87171;
+    }
+
+    .metric-stat-trend--flat {
+      color: #94a3b8;
+    }
+  }
+
   .metric-filter-toggle {
     border-color: #334155;
   }
